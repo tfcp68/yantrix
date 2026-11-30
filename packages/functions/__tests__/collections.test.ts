@@ -189,6 +189,15 @@ describe('collection Transformers', () => {
 		it('returns null input as is', () => {
 			expect(setAttr(null, 'a', 1)).toBeNull();
 		});
+
+		it.each([
+			{ path: '' },
+			{ path: '.' },
+			{ path: [] },
+		])('returns the input when $path has no segments', ({ path }) => {
+			const obj = Object.freeze({ a: 1 });
+			expect(setAttr(obj, path, 2)).toBe(obj);
+		});
 	});
 
 	describe('unsetAttr()', () => {
@@ -209,9 +218,19 @@ describe('collection Transformers', () => {
 			expect(r.z).toBe(obj.z);
 		});
 
-		it('returns the input when the path does not exist', () => {
-			const obj = { a: 1 };
-			expect(unsetAttr(obj, 'b.c')).toStrictEqual({ a: 1 });
+		it('removes an own array index without changing the input array', () => {
+			const obj = { list: [10, 20] };
+			const r = unsetAttr(obj, 'list[0]');
+			expect(Array.isArray(r.list)).toBe(true);
+			expect(r.list).toHaveLength(2);
+			expect(r.list).not.toHaveProperty('0');
+			expect(r.list[1]).toBe(20);
+			expect(obj.list).toStrictEqual([10, 20]);
+		});
+
+		it.each(['b.c', 'toString', 'constructor.name', 'branch.missing', 'branch.toString'])('preserves the input reference when %s is not an own path', (path) => {
+			const obj = { a: 1, branch: {} };
+			expect(unsetAttr(obj, path)).toBe(obj);
 		});
 
 		it('returns null input as is', () => {

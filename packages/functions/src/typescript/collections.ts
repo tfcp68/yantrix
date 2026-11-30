@@ -251,9 +251,10 @@ export const pick = <T extends object>(obj: T, ...paths: string[]): Partial<T> =
 	return r;
 };
 // copies only the containers along the path, untouched branches keep their references
+const _copyContainer = (c: any): any => Array.isArray(c) ? [...c] : { ...c };
 const _setIn = (c: any, ps: string[], i: number, val: unknown): any => {
 	const k = ps[i]!;
-	const r = Array.isArray(c) ? [...c] : { ...c };
+	const r = _copyContainer(c);
 	if (i === ps.length - 1) {
 		r[k] = val;
 		return r;
@@ -264,19 +265,28 @@ const _setIn = (c: any, ps: string[], i: number, val: unknown): any => {
 };
 const _unsetIn = (c: any, ps: string[], i: number): any => {
 	const k = ps[i]!;
-	if (c == null || typeof c !== 'object' || !(k in c)) return c;
-	const r = Array.isArray(c) ? [...c] : { ...c };
-	if (i === ps.length - 1) delete r[k];
-	else r[k] = _unsetIn(c[k], ps, i + 1);
+	if (c == null || typeof c !== 'object' || !Object.prototype.hasOwnProperty.call(c, k)) return c;
+	if (i === ps.length - 1) {
+		const r = _copyContainer(c);
+		delete r[k];
+		return r;
+	}
+	const child = c[k];
+	const next = _unsetIn(child, ps, i + 1);
+	if (Object.is(next, child)) return c;
+	const r = _copyContainer(c);
+	r[k] = next;
 	return r;
 };
 export const setAttr = (obj: any, path: string | string[], val: unknown): any => {
 	if (obj == null) return obj;
-	return _setIn(obj, _parsePath(path), 0, val);
+	const ps = _parsePath(path);
+	return ps.length === 0 ? obj : _setIn(obj, ps, 0, val);
 };
 export const unsetAttr = (obj: any, path: string | string[]): any => {
 	if (obj == null) return obj;
-	return _unsetIn(obj, _parsePath(path), 0);
+	const ps = _parsePath(path);
+	return ps.length === 0 ? obj : _unsetIn(obj, ps, 0);
 };
 export const values = (o: object): any[] => o == null ? [] : Object.values(o);
 export const zip = <T>(...arrays: T[][]): (T | undefined)[][] => {

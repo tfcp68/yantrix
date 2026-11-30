@@ -55,9 +55,10 @@ function _sampleSize(arr, n) {
   }
   return a.slice(0, size);
 }
+const _copyContainer = (c) => Array.isArray(c) ? [...c] : { ...c };
 const _setIn = (c, ps, i, val) => {
   const k = ps[i];
-  const r = Array.isArray(c) ? [...c] : { ...c };
+  const r = _copyContainer(c);
   if (i === ps.length - 1) {
     r[k] = val;
     return r;
@@ -68,10 +69,17 @@ const _setIn = (c, ps, i, val) => {
 };
 const _unsetIn = (c, ps, i) => {
   const k = ps[i];
-  if (c == null || typeof c !== "object" || !(k in c)) return c;
-  const r = Array.isArray(c) ? [...c] : { ...c };
-  if (i === ps.length - 1) delete r[k];
-  else r[k] = _unsetIn(c[k], ps, i + 1);
+  if (c == null || typeof c !== "object" || !Object.prototype.hasOwnProperty.call(c, k)) return c;
+  if (i === ps.length - 1) {
+    const r2 = _copyContainer(c);
+    delete r2[k];
+    return r2;
+  }
+  const child = c[k];
+  const next = _unsetIn(child, ps, i + 1);
+  if (Object.is(next, child)) return c;
+  const r = _copyContainer(c);
+  r[k] = next;
   return r;
 };
 var __defProp = Object.defineProperty;
@@ -621,14 +629,16 @@ builtInFunctions['pick'] = pick;
 // @@begin: setAttr
 const setAttr = (obj, path, val) => {
   if (obj == null) return obj;
-  return _setIn(obj, _parsePath(path), 0, val);
+  const ps = _parsePath(path);
+  return ps.length === 0 ? obj : _setIn(obj, ps, 0, val);
 };
 builtInFunctions['setAttr'] = setAttr;
 // @@end: setAttr
 // @@begin: unsetAttr
 const unsetAttr = (obj, path) => {
   if (obj == null) return obj;
-  return _unsetIn(obj, _parsePath(path), 0);
+  const ps = _parsePath(path);
+  return ps.length === 0 ? obj : _unsetIn(obj, ps, 0);
 };
 builtInFunctions['unsetAttr'] = unsetAttr;
 // @@end: unsetAttr

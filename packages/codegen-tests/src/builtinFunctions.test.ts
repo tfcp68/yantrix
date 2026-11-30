@@ -1,6 +1,6 @@
 import { ModuleNames } from '@yantrix/codegen';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { generateAndSave } from './fixtures/utils.js';
+import { generateAndSave, generateAndSaveFiles } from './fixtures/utils.js';
 
 // ============================================================
 // Automata A: ValueFunctions
@@ -92,6 +92,28 @@ note left of Coll
 	#{isEq_r}     <= isEqual($eqA, $eqB)
 end note
 `;
+
+it.each([
+	ModuleNames.JavaScript,
+	ModuleNames.TypeScript,
+	ModuleNames.PureJavaScript,
+	ModuleNames.PureTypeScript,
+])('preserves the input for an empty set path and inherited unset path in %s', async (lang) => {
+	const input = `stateDiagram-v2
+	[*] --> Updated: Update
+note right of Updated
+	#{assigned} <= setAttr($record, $setPath, $value)
+	#{removed} <= unsetAttr($record, $unsetPath)
+end note`;
+	const entry = await generateAndSaveFiles({ input, automataName: 'PathUpdates', lang }, `path_updates_${lang}`);
+	const mod = await import(entry);
+	const machine = mod.PathUpdates ? new mod.PathUpdates() : mod.createPathUpdates();
+	const record = { a: 1 };
+	machine.dispatch({ action: mod.actionsDictionary.Update, payload: { record, setPath: '', value: 2, unsetPath: 'constructor.name' } });
+	const { assigned, removed } = machine.getContext().context;
+	expect(assigned).toBe(record);
+	expect(removed).toBe(record);
+});
 
 describe('builtin functions codegen', async () => {
 	await generateAndSave({ input: valueInput, automataName: 'ValueFunctions', lang: ModuleNames.JavaScript }, 'builtinValue');
