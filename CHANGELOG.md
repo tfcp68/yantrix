@@ -66,6 +66,9 @@ Generated TypeScript `FSM` classes are generic. Use the class name as the instan
 `TrafficLightAutomata`, instead of `InstanceType<typeof TrafficLightAutomata>`, which resolves its type parameters to
 their constraints.
 
+`IAutomataEventBus.dispatch` and `IAutomataSlice.dispatchEvent` check each `Event`'s `Event Meta` against that `Event`'s
+key. With a typed `Event Meta` map, dispatching another `Event`'s metadata no longer compiles.
+
 Install `@yantrix/providers` and import `IntervalTimerDataSource` and `createHTTPRequestAdapter` from it. In 0.5.5 both were available from `@yantrix/automata` and `@yantrix/core`.
 
 ```sh

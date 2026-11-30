@@ -302,9 +302,14 @@ it('checks the metadata fields that listeners read across generated slices', asy
 	checkConsumer('routing_field_consumer_generated.ts');
 }, 30000);
 
-it('rejects a local producer missing a field read by a listener in the same diagram', async () => {
+it.each([
+	ModuleNames.JavaScript,
+	ModuleNames.TypeScript,
+	ModuleNames.PureJavaScript,
+	ModuleNames.PureTypeScript,
+])('rejects a local producer missing a required listener field in %s', async (lang) => {
 	await expect(generateAutomata({
-		lang: ModuleNames.TypeScript,
+		lang,
 		automataName: 'MissingField',
 		input: `stateDiagram-v2
 			[*] --> Idle: Init

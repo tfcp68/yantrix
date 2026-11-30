@@ -29,9 +29,6 @@ function getEventMetaContracts(emitters: TEventEmitterVM[], listeners: TEventLis
 		for (const { source, defaultExpressionValueRight } of payloadEntries) {
 			if (source.kind !== 'defaultProperty') continue;
 			const optional = source.fallbackExpression !== null || defaultExpressionValueRight !== null;
-			if (!optional && contract.shapes.some(keys => !keys.includes(source.identifier))) {
-				throw new Error(`Event "${eventIdentifier}" is emitted without required Event Meta field "${source.identifier}"`);
-			}
 			contract.reads.set(source.identifier, optional && (contract.reads.get(source.identifier) ?? true));
 		}
 		contracts.set(eventIdentifier, contract);
