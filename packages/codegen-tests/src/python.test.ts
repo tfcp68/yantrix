@@ -803,6 +803,27 @@ print('ok')
 	});
 });
 
+describeExec('python codegen - emitted metadata defaults', () => {
+	it('delivers the trailing sessionStarted metadata default', async () => {
+		await generateAndSave({ input: templates.sessionStarted, automataName: 'Session', lang: ModuleNames.Python }, 'py_session_started');
+		const script = `
+from py_session_started_generated import create_event_bus, create_session, event_dictionary
+for token in ('abc', '', None):
+    bus, machines, cleanup = create_event_bus('sessions', {'session': create_session})
+    delivered = []
+    started = event_dictionary['sessionStarted']
+    bus.subscribe(started, delivered.append)
+    if token is not None:
+        bus.dispatch({'event': event_dictionary['setToken'], 'meta': {'token': token}})
+    assert machines['session']['context']() == ({} if token is None else {'authToken': token})
+    bus.dispatch({'event': event_dictionary['login'], 'meta': {}})
+    assert delivered == [{'event': started, 'meta': {'tok': token, 'exp': 'never'}}], delivered
+    cleanup()
+`;
+		execFileSync(pythonCmd!, ['-c', script], { cwd: generatedDir, timeout: 10000 });
+	});
+});
+
 describeExec('python codegen - multiple emit declarations', () => {
 	it('delivers each declaration in order with its own metadata', async () => {
 		await generateAndSave({ input: templates.multipleEmits, automataName: 'Emitter', lang: ModuleNames.Python }, 'py_multi_emit');

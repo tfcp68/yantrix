@@ -43,6 +43,9 @@ Compose the application in this order.
 3. Create one `EffectScheduler` for that store.
 4. Create `CoreLoop` with the scheduler.
 5. Create generated or hand-written `AutomataSlice` instances and register them.
+   `hydrateModel()` restores the `Data Model`. Each new `FSM` starts with its initial `State` and `Context`.
+   If a machine needs to resume from saved data, call `slice.restoreState(machineId, { state, context })` before
+   registering the `Slice`. For a saved snapshot from `slice.getCompositeState()`, use `slice.restoreCompositeState(snapshot)`.
 6. Register `Sources` and `Destinations`, then start the loop.
 7. Start `StorageSyncLoop` with the session returned by `hydrateModel()`. Call `requestSync()` when defaults
    or migrated data must be written immediately.

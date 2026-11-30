@@ -90,6 +90,35 @@ it.each([
 	[ModuleNames.TypeScript, 'ts'],
 	[ModuleNames.PureJavaScript, 'js'],
 	[ModuleNames.PureTypeScript, 'js'],
+] as const)('delivers the trailing sessionStarted metadata default in %s', async (lang, extension) => {
+	const fixture = `session_started_${lang}`;
+	await generateAndSave({ input: templates.sessionStarted, automataName: 'Session', lang }, fixture);
+	const mod = await import(getGeneratedFixturePath(`${fixture}_generated.${extension}`));
+	const { setToken, login, sessionStarted } = mod.eventDictionary;
+	for (const token of ['abc', '', null]) {
+		const [bus, machines, cleanup] = mod.createEventBus('sessions', { session: mod.Session ?? mod.createSession });
+		const delivered = vi.fn();
+		bus.subscribe(sessionStarted, delivered);
+		try {
+			if (token !== null) {
+				bus.dispatch({ event: setToken, meta: { token } });
+				await bus.whenIdle?.();
+			}
+			expect(machines.session.getContext().context).toStrictEqual(token === null ? {} : { authToken: token });
+			bus.dispatch({ event: login, meta: {} });
+			await bus.whenIdle?.();
+			expect(delivered.mock.calls).toStrictEqual([[{ event: sessionStarted, meta: { tok: token, exp: 'never' } }]]);
+		} finally {
+			cleanup();
+		}
+	}
+});
+
+it.each([
+	[ModuleNames.JavaScript, 'js'],
+	[ModuleNames.TypeScript, 'ts'],
+	[ModuleNames.PureJavaScript, 'js'],
+	[ModuleNames.PureTypeScript, 'js'],
 ] as const)('reads subscribe/ fallback fields from incoming meta in %s', async (lang, extension) => {
 	const input = `stateDiagram-v2
 [*] --> Idle
@@ -314,8 +343,7 @@ note right of Idle
   subscribe/refresh REFRESH
 end note
 note right of Ready
-  #{authToken='abc'}
-  emit/sessionStarted ($tok, $exp='never') <= #{authToken}
+  emit/sessionStarted
 end note`;
 			const fixture = `event_committed_${extension}`;
 			await generateAndSave({ input, automataName: 'Session', lang }, fixture);
@@ -336,10 +364,6 @@ end note`;
 			expect(machine.state).toBe(statesDictionary.Ready);
 			expect(emit).toHaveBeenCalledTimes(1);
 			expect(delivered).toHaveBeenCalledTimes(1);
-			expect(delivered).toHaveBeenCalledWith({
-				event: eventDictionary.sessionStarted,
-				meta: { tok: 'abc', exp: 'never' },
-			});
 
 			await send(eventDictionary.login); // LOGIN is unavailable in Ready.
 			expect(emit).toHaveBeenCalledTimes(1);

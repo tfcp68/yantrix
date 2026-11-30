@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ModuleNames } from '@yantrix/codegen';
+import ts from 'typescript';
+import { expect } from 'vitest';
 import { generateAutomata } from './utils';
 
 const docs = fileURLToPath(new URL('../../../../docs/', import.meta.url));
@@ -29,4 +31,19 @@ export async function generateGuideDiagrams(
 		fs.writeFileSync(path.join(directory, `${name}.ts`), generated);
 	}
 	return markdown;
+}
+
+export async function runGuideConsumer(entry: string) {
+	const program = ts.createProgram([entry], {
+		module: ts.ModuleKind.NodeNext,
+		target: ts.ScriptTarget.ES2022,
+		types: ['node'],
+		strict: true,
+		noUncheckedIndexedAccess: true,
+		noEmitOnError: true,
+	});
+	const diagnostics = ts.getPreEmitDiagnostics(program);
+	expect(diagnostics.map(diagnostic => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')), entry).toEqual([]);
+	program.emit();
+	return import(entry.replace(/\.ts$/, '.js'));
 }

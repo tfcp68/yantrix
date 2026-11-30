@@ -1,9 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { generateGuideDiagrams } from './fixtures/guideDiagrams';
+import { generateGuideDiagrams, runGuideConsumer } from './fixtures/guideDiagrams';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 let directory: string;
@@ -25,18 +24,7 @@ async function runGuide(file: string, machines: string | string[], inspect: stri
 	const blocks = Array.from(markdown.matchAll(/^```(?:ts|typescript)\r?\n([\s\S]*?)^```/gm), match => match[1]);
 	const entry = path.join(directory, 'guide.ts');
 	fs.writeFileSync(entry, [...blocks, `export { ${inspect.join(', ')} };`].join('\n\n'));
-	const program = ts.createProgram([entry], {
-		module: ts.ModuleKind.NodeNext,
-		target: ts.ScriptTarget.ES2022,
-		types: ['node'],
-		strict: true,
-		noUncheckedIndexedAccess: true,
-		noEmitOnError: true,
-	});
-	const diagnostics = ts.getPreEmitDiagnostics(program);
-	expect(diagnostics.map(diagnostic => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')), file).toEqual([]);
-	program.emit();
-	return import(path.join(directory, 'guide.js'));
+	return runGuideConsumer(entry);
 }
 
 it('runs the documented counter commands and preserves the snapshot for a no-op', async () => {
