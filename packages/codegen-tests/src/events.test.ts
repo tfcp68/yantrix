@@ -314,7 +314,8 @@ note right of Idle
   subscribe/refresh REFRESH
 end note
 note right of Ready
-  emit/sessionStarted
+  #{authToken='abc'}
+  emit/sessionStarted ($tok, $exp='never') <= #{authToken}
 end note`;
 			const fixture = `event_committed_${extension}`;
 			await generateAndSave({ input, automataName: 'Session', lang }, fixture);
@@ -335,6 +336,10 @@ end note`;
 			expect(machine.state).toBe(statesDictionary.Ready);
 			expect(emit).toHaveBeenCalledTimes(1);
 			expect(delivered).toHaveBeenCalledTimes(1);
+			expect(delivered).toHaveBeenCalledWith({
+				event: eventDictionary.sessionStarted,
+				meta: { tok: 'abc', exp: 'never' },
+			});
 
 			await send(eventDictionary.login); // LOGIN is unavailable in Ready.
 			expect(emit).toHaveBeenCalledTimes(1);
