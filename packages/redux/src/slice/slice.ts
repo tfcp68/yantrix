@@ -1,12 +1,12 @@
 import { createSlice, PayloadAction, SliceSelectors } from '@reduxjs/toolkit';
 import { isStaticMethodsAutomata } from '@yantrix/utils';
-import { TAutomata, TAutomataContext, TCreateFSMSliceOptions, TReducersFSMSlice } from '../types';
+import { TAutomataContext, TCreateFSMSliceOptions, TReducersFSMSlice, TSliceAutomata } from '../types';
 
 // Each Redux store sends its own initialization action through all mounted reducers.
 // Using that action as the key keeps independent stores' namespaces separate.
-const namesByInitialization = new WeakMap<object, Map<string, TAutomata>>();
+const namesByInitialization = new WeakMap<object, Map<string, TSliceAutomata>>();
 
-function checkSliceName(initialization: object, name: string, machine: TAutomata): void {
+function checkSliceName(initialization: object, name: string, machine: TSliceAutomata): void {
 	let names = namesByInitialization.get(initialization);
 	if (!names) {
 		names = new Map();
@@ -74,7 +74,7 @@ function checkSliceName(initialization: object, name: string, machine: TAutomata
  */
 export function createFSMSlice<Actions extends string
 	| number
-	| symbol, ContextReduxType extends object, Automata extends TAutomata = TAutomata>(
+	| symbol, ContextReduxType extends object, Automata extends TSliceAutomata = TSliceAutomata>(
 	options: TCreateFSMSliceOptions<Automata, ContextReduxType>,
 ) {
 	const { Fsm, contextToRedux, selectors, reducerPath } = options;

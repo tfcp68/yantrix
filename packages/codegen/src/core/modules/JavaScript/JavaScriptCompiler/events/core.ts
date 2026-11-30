@@ -6,7 +6,7 @@ import {
 } from '@yantrix/yantrix-parser';
 import { TExpressionRecord, TStateDiagramMatrixIncludeNotes, TStateIncludingNotes } from '../../../../../types/common';
 import { TReducerBoundValueVM } from '../context/serializer';
-import { getActionPayloadModel, getEffectEventCodeModel, getEventCodeModel, TEventCodeVM } from './functions';
+import { getActionPayloadModel, getEffectEventCodeModel, getEventCodeModel, getListenerExpressionFields, TEventCodeVM } from './functions';
 
 export type TEventEmitterVM = {
 	stateId: string;
@@ -17,6 +17,7 @@ export type TEventListenerVM = {
 	eventIdentifier: string;
 	actionName: string;
 	payloadEntries: TReducerBoundValueVM[];
+	expressionFields: string[];
 };
 
 export function getEventEmittersModel(props: {
@@ -73,5 +74,6 @@ function eventToEventListenerModel(event: SubscribeStatement, props: {
 		eventIdentifier: event.identifier,
 		actionName: event.actionName,
 		payloadEntries: getActionPayloadModel({ event, expressions }),
+		expressionFields: getListenerExpressionFields(event),
 	};
 }

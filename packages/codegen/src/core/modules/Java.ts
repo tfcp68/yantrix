@@ -2,6 +2,7 @@ import { BasicActionDictionary, BasicStateDictionary } from '@yantrix/automata';
 import { StartState, TDiagramAction } from '@yantrix/mermaid-parser';
 
 import { ICodegen, TGetCodeOptionsMap, TModuleParams, TStateDiagramMatrixIncludeNotes } from '../../types/common.js';
+import { assertListenerFields } from '../eventFields.js';
 import { fillDictionaries } from '../shared.js';
 import { ModuleNames } from './index';
 
@@ -40,6 +41,7 @@ export class JavaCodegen implements ICodegen<typeof ModuleNames.Java> {
 		if (options.eventBusOrder !== undefined) {
 			throw new TypeError('eventBusOrder is unavailable for Java because this dialect does not generate an event bus');
 		}
+		assertListenerFields(this.diagram);
 		return `
 			${this.getImports()}
 			${this.getClassTemplate(options.className)}

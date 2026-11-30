@@ -372,6 +372,28 @@ describe('coreLoop unit tests (with stubbed Automata)', () => {
 		expect(outSpy).toHaveBeenCalledTimes(1); // unchanged
 	});
 
+	it('routes the delivered Event and its meta after an earlier bus subscriber updates them', async () => {
+		const replacement = { id: 'updated' };
+		bus.subscribe(UEvents.EVT_IN, (input) => {
+			input.event = UEvents.EVT_OUT;
+			input.meta = replacement;
+			return { ...input, task_id: 'update-event', result: null };
+		});
+		const adapter = new AutomataEventAdapter<UEvents, TMeta>();
+		const original = vi.fn(() => ({ action: UActions.DO, payload: null }));
+		const updated = vi.fn(() => ({ action: UActions.DO, payload: null }));
+		adapter.addEventListener(UEvents.EVT_IN, original);
+		adapter.addEventListener(UEvents.EVT_OUT, updated);
+		loop.registerAutomata(new AutomataStub(), adapter);
+
+		bus.dispatch({ event: UEvents.EVT_IN, meta: { id: 'initial' } });
+		await loop.whenIdle();
+
+		expect(original).not.toHaveBeenCalled();
+		expect(updated).toHaveBeenCalledOnce();
+		expect(updated).toHaveBeenCalledWith({ event: UEvents.EVT_OUT, meta: replacement });
+	});
+
 	it('registers/unregisters Sources with explicit ids and respects start/stop lifecycle', () => {
 		// Register before start -> not yet active
 		const srcA = createSourceStub('srcA');
@@ -663,7 +685,7 @@ describe('coreLoop Effect batches', () => {
 		const commits = vi.fn();
 		store.subscribe(commits);
 		adapter.addEventEmitter(UStates.S2, () => ({ event: UEvents.EVT_OUT, meta: {} }));
-		const machine = new GenericAutomata();
+		const machine = new GenericAutomata<UEvents, TMeta>();
 		machine.init({ state: UStates.S1, context: null, rootReducer: () => ({ state: UStates.S2, context: null }) });
 		effectLoop.registerAutomata(machine, adapter);
 		const bus = effectLoop.getBus();

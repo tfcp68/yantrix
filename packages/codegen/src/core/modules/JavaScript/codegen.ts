@@ -18,6 +18,7 @@ import {
 	TUserFunctionsDict,
 } from '../../../types/common';
 import { eta } from '../../eta';
+import { assertListenerFields } from '../../eventFields.js';
 import { fillDictionaries, getStatesByPass, resolveEventBusOrder } from '../../shared';
 import { ModuleNames } from '../index';
 import { JavaScriptCompiler } from './JavaScriptCompiler';
@@ -131,6 +132,7 @@ export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript
 		});
 		const createEventBus = JavaScriptCompiler.events.serializer.getCreateEventBusModel();
 		JavaScriptCompiler.effects.functions.validateEffectProducers(this.effectDeclarations, eventAdapter.emitters);
+		assertListenerFields(this.diagram);
 
 		const actionToStateFromState = JavaScriptCompiler.dictionaries.serializer.getActionToStateFromStateModel({
 			diagram: this.diagram,

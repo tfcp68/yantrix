@@ -9,18 +9,22 @@ import {
 	TStaticMethods,
 } from '@yantrix/core';
 
-export type TAutomata = IAutomata<
+export type TAutomata<
+	EventType extends TAutomataBaseEventType = TAutomataBaseEventType,
+	EventMeta extends Record<EventType, any> = Record<EventType, any>,
+> = IAutomata<
 	TAutomataBaseStateType,
 	TAutomataBaseActionType,
-	TAutomataBaseEventType,
+	EventType,
 	Record<TAutomataBaseStateType, any>,
 	Record<TAutomataBaseActionType, any>,
-	Record<TAutomataBaseEventType, any>
+	EventMeta
 >;
 
-export type TAutomataConstructorWithStatic = TClassConstructor<TAutomata> & TStaticMethods;
+export type TAutomataConstructorWithStatic = TClassConstructor<TUseFSMInput> & TStaticMethods;
 
-export type TUseFSMInput = TAutomata;
+// Registries can hold machines that accept different events and machines without events.
+export type TUseFSMInput = TAutomata<any, any> | TAutomata<never>;
 
 /** Snapshot of a single dispatch for debugging via the trace() call. */
 export type TTraceTransaction<
@@ -43,7 +47,7 @@ export interface IUnsubscribe {
 export type TListenerCallback = () => void;
 
 /** External store bound to a single FSM instance. Used internally by {@link useFSM}. */
-export interface IYantrixBoundStore<Snapshot = TAutomata> {
+export interface IYantrixBoundStore<Snapshot = TUseFSMInput> {
 	callbacksIdCounter: number;
 	callbacks: Map<number, TListenerCallback>;
 	subscribe: (listener: TListenerCallback) => IUnsubscribe;
@@ -66,7 +70,7 @@ export type TUseFsmGetContext<TContext> = () => {
 };
 
 /** Return value of {@link useFSM}. Provides reactive state, dispatch, and debug utilities. */
-export type TUseFsmReturn<TContext = unknown> = {
+export type TUseFsmReturn<TContext = unknown, Machine extends TUseFSMInput = TUseFSMInput> = {
 	state: TAutomataBaseStateType | null;
 	getContext: TUseFsmGetContext<TContext>;
 	dispatch: <ActionType extends TAutomataBaseActionType, PayloadType extends { [K in ActionType]: any }>(
@@ -75,12 +79,16 @@ export type TUseFsmReturn<TContext = unknown> = {
 	trace: () => TTraceTransaction<TAutomataBaseStateType, TAutomataBaseActionType>;
 	getInstanceAutomata: () => {
 		id: string;
-		Automata: TAutomata;
+		Automata: Machine;
 	};
-	getAutomatasList: () => Record<string, TAutomata>;
+	getAutomatasList: () => TAutomataList;
 } & TStaticMethods;
 
-export type TUseFsmReturnWithSelection<Selection, TContext> = TUseFsmReturn<TContext> & {
+export type TUseFsmReturnWithSelection<
+	Selection,
+	TContext,
+	Machine extends TUseFSMInput = TUseFSMInput,
+> = TUseFsmReturn<TContext, Machine> & {
 	selection: Selection;
 };
 
@@ -100,5 +108,5 @@ export type TUseFSMOptions<Snapshot, Selection> = TUseFSMRegistrationOptions & {
 export type TRef<T> = { current: T };
 
 export type TAutomataList = {
-	[key: string]: TAutomata;
+	[key: string]: TUseFSMInput;
 };

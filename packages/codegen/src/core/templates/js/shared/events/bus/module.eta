@@ -1,7 +1,15 @@
-export function createEventBus(<% if (it.hasTypes) { %>_id: string, FSMs: Record<string, new () => GenericAutomata><% } else { %>id, FSMs<% } %>)<% if (it.hasTypes) { %>: [BasicEventBus, Record<string, GenericAutomata>, () => void]<% } %> {
+<% if (it.hasTypes) { %>type TBusMachine = Pick<GenericAutomata, 'dispatch' | 'onEmittedEvents'> & {
+  readonly eventAdapter: Pick<NonNullable<GenericAutomata['eventAdapter']>, 'handleEvent'> | null;
+};
+
+export function createEventBus<Machines extends Record<string, new () => TBusMachine>>(
+  _id: string,
+  FSMs: Machines,
+): [BasicEventBus, { [K in keyof Machines]: InstanceType<Machines[K]> }, () => void];
+<% } %>export function createEventBus(<% if (it.hasTypes) { %>_id: string, FSMs: Record<string, new () => TBusMachine><% } else { %>id, FSMs<% } %>)<% if (it.hasTypes) { %>: [BasicEventBus, Record<string, TBusMachine>, () => void]<% } %> {
   const EventBus = new BasicEventBus(<% if (it.eventBusOrder === 'lifo') { %>'lifo'<% } %>);
 <% if (!it.hasTypes) { %>  EventBus.correlationId = id;
-<% } %>  const automatas<% if (it.hasTypes) { %>: Record<string, GenericAutomata><% } %> = <%~ include('factory', it) %>;
+<% } %>  const automatas<% if (it.hasTypes) { %>: Record<string, TBusMachine><% } %> = <%~ include('factory', it) %>;
 
   const unsubscribeEmissions = Object.values(automatas).map(machine =>
     machine.onEmittedEvents(events => EventBus.dispatch(...events))

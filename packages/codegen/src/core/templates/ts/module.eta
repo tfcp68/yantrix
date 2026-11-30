@@ -1,4 +1,6 @@
 <%~ include('../js/shared/imports/module', it) %>
+<% if (it.eventMetaContracts.length === 0) { %>import type { TDefinedValues } from '@yantrix/core';
+<% } %>
 <%~ include('../js/shared/forks/module', {...it, hasTypes: true}) %>
 <%~ include('../js/shared/dictionaries/module', {...it, hasTypes: true}) %>
 <%~ include('types/module', it) %>

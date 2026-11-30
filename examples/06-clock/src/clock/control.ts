@@ -5,8 +5,8 @@ import { hardStopTimers, TimersSet } from './timers';
 
 export function bindControl(
 	bus: IAutomataEventBus<ClockEvents, TClockMeta>,
-	automata: ClockAutomata,
-	adapter: AutomataEventAdapter,
+	automata: ClockAutomata<ClockEvents, TClockMeta>,
+	adapter: AutomataEventAdapter<ClockEvents, TClockMeta>,
 	timers: TimersSet,
 ): () => void {
 	const hStart: TEventBusHandler<ClockEvents, TClockMeta> = (e) => {
