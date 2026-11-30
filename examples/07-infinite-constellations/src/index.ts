@@ -21,18 +21,27 @@ async function boot(): Promise<void> {
 			await application?.flushCommands();
 		}),
 	});
+	let cached = false;
 	let unloaded = false;
+	const onPageShow = (event: PageTransitionEvent): void => {
+		if (!event.persisted) return;
+		cached = false;
+		application?.persistence.start();
+	};
 	const onPageHide = (event: PageTransitionEvent): void => {
 		if (event.persisted) {
-			application?.persistence.requestSync();
+			cached = true;
+			void application?.persistence.stop(true);
 			return;
 		}
 		unloaded = true;
 		window.removeEventListener('pagehide', onPageHide);
+		window.removeEventListener('pageshow', onPageShow);
 		view.dispose();
 		void application?.dispose();
 	};
 	window.addEventListener('pagehide', onPageHide);
+	window.addEventListener('pageshow', onPageShow);
 
 	application = await createGameApplication({
 		storage: storageChoice.storage,
@@ -45,6 +54,7 @@ async function boot(): Promise<void> {
 		await application.dispose();
 		return;
 	}
+	if (cached) void application.persistence.stop(true);
 	view.render(application.store.get());
 	view.setRuntimeStatus(
 		storageChoice.persistent ? '\u25CF Local save active' : '\u25CF Ephemeral memory save',

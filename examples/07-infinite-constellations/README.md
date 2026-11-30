@@ -65,7 +65,7 @@ The external `placeRequested`, `novaRequested` and `resetRequested` `Events` nev
 3. Create `ModelStore`, `EffectScheduler` and `CoreLoop` from the hydrated model.
 4. Register the generated `Slice`, command `Source` and render `Destination`.
 5. Start `CoreLoop` and then `StorageSyncLoop`.
-6. On a cached `pagehide`, request a sync and keep the game running for restoration. On permanent unload, stop accepting commands, call `loop.tick()`, and await `loop.whenIdle()` to drain accepted commands and their `Effects`. Unregister the command `Source` and `Slice`, stop the `Main Loop`, and await `persistence.stop(true)` to flush the final snapshot.
+6. A cached `pagehide` flushes the save and `pageshow` restarts syncing. On permanent unload, stop accepting commands, drain the command `Source` with repeated `loop.tick()` calls, and await `loop.whenIdle()` for pending `Effects` to finish. Unregister the command `Source` and `Slice`, stop the `Main Loop`, and await `persistence.stop(true)` to flush the final snapshot.
 
 The included v1 fixture migrates `{ cells: [...] }` to the v2 sparse-board representation. Hydration and save failures are displayed but do not stop gameplay or roll back successful model commits.
 
