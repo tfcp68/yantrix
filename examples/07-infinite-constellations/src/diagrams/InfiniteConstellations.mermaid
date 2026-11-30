@@ -1,0 +1,26 @@
+stateDiagram-v2
+	[*] --> READY: Init
+	[*] --> PLACED: PLACE
+	[*] --> NOVA_CAST: NOVA
+	[*] --> RESET: RESET_GAME
+
+	note right of READY
+		+Init
+		subscribe/placeRequested PLACE ($x, $y) <= ($x, $y)
+		subscribe/novaRequested NOVA ($x, $y) <= ($x, $y)
+		subscribe/resetRequested RESET_GAME
+	end note
+
+	note right of PLACED
+		#{x, y} <= $x, $y
+		effect/stonePlaced <= (x, y)
+	end note
+
+	note right of NOVA_CAST
+		#{x, y} <= $x, $y
+		effect/novaCast <= (x, y)
+	end note
+
+	note right of RESET
+		effect/gameReset
+	end note
