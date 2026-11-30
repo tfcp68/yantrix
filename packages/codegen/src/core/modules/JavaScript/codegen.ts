@@ -18,37 +18,12 @@ import {
 	TUserFunctionsDict,
 } from '../../../types/common';
 import { eta } from '../../eta';
+import { assertListenerFields } from '../../eventFields.js';
 import { fillDictionaries, getStatesByPass, resolveEventBusOrder } from '../../shared';
 import { ModuleNames } from '../index';
 import { JavaScriptCompiler } from './JavaScriptCompiler';
 import { TEffectDeclarationIR } from './JavaScriptCompiler/effects';
-import { TEventEmitterVM, TEventListenerVM } from './JavaScriptCompiler/events/core';
 import { TImports } from './JavaScriptCompiler/imports';
-
-function assertListenerFields(emitters: TEventEmitterVM[], listeners: TEventListenerVM[]): void {
-	const requiredFields = new Map<string, Set<string>>();
-	for (const { eventIdentifier, payloadEntries } of listeners) {
-		const fields = requiredFields.get(eventIdentifier) ?? new Set<string>();
-		for (const { source, defaultExpressionValueRight } of payloadEntries) {
-			if (source.kind === 'defaultProperty' && source.fallbackExpression === null && defaultExpressionValueRight === null) {
-				fields.add(source.identifier);
-			}
-		}
-		if (fields.size) requiredFields.set(eventIdentifier, fields);
-	}
-	for (const { events } of emitters) {
-		for (const { eventIdentifier, metaEntries } of events) {
-			const fields = requiredFields.get(eventIdentifier);
-			if (!fields) continue;
-			const emitted = new Set(metaEntries.map(entry => entry.targetProperty));
-			for (const field of fields) {
-				if (!emitted.has(field)) {
-					throw new Error(`Event "${eventIdentifier}" is emitted without required Event Meta field "${field}"`);
-				}
-			}
-		}
-	}
-}
 
 export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript> {
 	stateDictionary: BasicStateDictionary;
@@ -157,7 +132,7 @@ export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript
 		});
 		const createEventBus = JavaScriptCompiler.events.serializer.getCreateEventBusModel();
 		JavaScriptCompiler.effects.functions.validateEffectProducers(this.effectDeclarations, eventAdapter.emitters);
-		assertListenerFields(eventAdapter.emitters, eventAdapter.listeners);
+		assertListenerFields(this.diagram);
 
 		const actionToStateFromState = JavaScriptCompiler.dictionaries.serializer.getActionToStateFromStateModel({
 			diagram: this.diagram,

@@ -69,6 +69,9 @@ their constraints.
 `IAutomataEventBus.dispatch` and `IAutomataSlice.dispatchEvent` check each `Event`'s `Event Meta` against that `Event`'s
 key. With a typed `Event Meta` map, dispatching another `Event`'s metadata no longer compiles.
 
+When a diagram both emits and subscribes to the same `Event`, every local emission must supply each `Event Meta` field
+that a listener reads directly without a fallback. All codegen targets check this before generating output.
+
 Install `@yantrix/providers` and import `IntervalTimerDataSource` and `createHTTPRequestAdapter` from it. In 0.5.5 both were available from `@yantrix/automata` and `@yantrix/core`.
 
 ```sh

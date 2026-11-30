@@ -1,7 +1,8 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ModuleNames } from '@yantrix/codegen';
+import { generateAutomataFiles, generateAutomataFromStateDiagram, ModuleNames } from '@yantrix/codegen';
 import { AutomataEventAdapter, CoreLoop, EffectScheduler, EventDictionary, ModelStore } from '@yantrix/core';
+import { createStateDiagram, parseStateDiagram } from '@yantrix/mermaid-parser';
 import ts from 'typescript';
 import { expect, it } from 'vitest';
 import { generateAndSave, generateAutomata, saveFile } from './fixtures/utils';
@@ -302,25 +303,28 @@ it('checks the metadata fields that listeners read across generated slices', asy
 	checkConsumer('routing_field_consumer_generated.ts');
 }, 30000);
 
-it.each([
-	ModuleNames.JavaScript,
-	ModuleNames.TypeScript,
-	ModuleNames.PureJavaScript,
-	ModuleNames.PureTypeScript,
-])('rejects a local producer missing a required listener field in %s', async (lang) => {
-	await expect(generateAutomata({
-		lang,
-		automataName: 'MissingField',
-		input: `stateDiagram-v2
-			[*] --> Idle: Init
-			Idle --> Active: Apply
-			note right of Idle
-				+Init
-				subscribe/copyRequested Apply ($who) <= ($memberId)
-				emit/copyRequested (#memberId)
-			end note
-			note right of Active
-				emit/copyRequested (#id)
-			end note`,
-	})).rejects.toThrow(/copyRequested.*memberId/);
+const localFieldDiagram = `stateDiagram-v2
+	[*] --> Idle: Init
+	Idle --> Active: Apply
+	note right of Idle
+		+Init
+		subscribe/copyRequested Apply ($who, $location) <= ($memberId, $branch='central')
+		subscribe/externalRequest Apply ($token)
+		emit/copyRequested (#memberId)
+	end note
+	note right of Active
+		emit/copyRequested (#id)
+	end note`;
+
+it.each(Object.values(ModuleNames))('rejects a local producer missing a required listener field in %s', async (outLang) => {
+	const diagram = await createStateDiagram(await parseStateDiagram(localFieldDiagram));
+	const options = { outLang, className: 'MissingField' };
+	const diagnostic = 'Event "copyRequested" is emitted without required Event Meta field "memberId"';
+	await expect(generateAutomataFromStateDiagram(diagram, options)).rejects.toThrow(diagnostic);
+	await expect(generateAutomataFiles(diagram, options)).rejects.toThrow(diagnostic);
+});
+
+it.each(Object.values(ModuleNames))('accepts external events, fallback fields and renamed emissions in %s', async (lang) => {
+	const input = localFieldDiagram.replace('emit/copyRequested (#id)', 'emit/copyRequested ($memberId) <= #{id}');
+	await expect(generateAutomata({ input, lang, automataName: 'MatchingFields' })).resolves.toBeTruthy();
 });
