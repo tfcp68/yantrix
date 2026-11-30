@@ -21,12 +21,23 @@ afterEach(() => {
 });
 
 // Compile the guide's own program. The extra exports let tests inspect its state after running it.
-async function runGuide(file: string, machine: string, inspect: string[], fixtureDiagram?: string) {
+async function runGuide(file: string, machines: string | string[], inspect: string[], fixtureDiagram?: string) {
 	const markdown = fs.readFileSync(path.join(docs, file), 'utf8');
-	const diagram = fixtureDiagram ?? markdown.match(/^```mermaid\r?\n(stateDiagram-v2[\s\S]*?)^```/m)?.[1];
-	if (!diagram) throw new Error(`Missing state diagram for ${file}`);
-	const generated = await generateAutomata({ input: diagram, automataName: machine, lang: ModuleNames.TypeScript });
-	fs.writeFileSync(path.join(directory, 'generated', `${machine}.ts`), generated);
+	const names = typeof machines === 'string' ? [machines] : machines;
+	const diagrams = fixtureDiagram === undefined
+		? Array.from(markdown.matchAll(/^```mermaid\r?\n(stateDiagram-v2[\s\S]*?)^```/gm), match => match[1]!)
+		: [fixtureDiagram];
+	if (diagrams.length !== names.length) {
+		throw new Error(`${file}: expected ${names.length} state diagrams, found ${diagrams.length}`);
+	}
+	for (const [index, name] of names.entries()) {
+		const generated = await generateAutomata({
+			input: diagrams[index]!,
+			automataName: name,
+			lang: ModuleNames.TypeScript,
+		});
+		fs.writeFileSync(path.join(directory, 'generated', `${name}.ts`), generated);
+	}
 
 	const blocks = Array.from(markdown.matchAll(/^```(?:ts|typescript)\r?\n([\s\S]*?)^```/gm), match => match[1]);
 	const entry = path.join(directory, 'guide.ts');
