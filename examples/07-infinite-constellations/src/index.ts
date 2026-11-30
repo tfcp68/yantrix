@@ -21,6 +21,19 @@ async function boot(): Promise<void> {
 			await application?.flushCommands();
 		}),
 	});
+	let unloaded = false;
+	const onPageHide = (event: PageTransitionEvent): void => {
+		if (event.persisted) {
+			application?.persistence.requestSync();
+			return;
+		}
+		unloaded = true;
+		window.removeEventListener('pagehide', onPageHide);
+		view.dispose();
+		void application?.dispose();
+	};
+	window.addEventListener('pagehide', onPageHide);
+
 	application = await createGameApplication({
 		storage: storageChoice.storage,
 		render: model => view.render(model),
@@ -28,20 +41,15 @@ async function boot(): Promise<void> {
 			failure.error instanceof Error ? failure.error.message : String(failure.error),
 		),
 	});
+	if (unloaded) {
+		await application.dispose();
+		return;
+	}
 	view.render(application.store.get());
 	view.setRuntimeStatus(
-		storageChoice.persistent ? '● Local save active' : '● Ephemeral memory save',
+		storageChoice.persistent ? '\u25CF Local save active' : '\u25CF Ephemeral memory save',
 		storageChoice.persistent,
 	);
-
-	let disposing = false;
-	const dispose = (): void => {
-		if (disposing) return;
-		disposing = true;
-		view.dispose();
-		void application?.dispose();
-	};
-	window.addEventListener('pagehide', dispose, { once: true });
 }
 
 void boot().catch((error: unknown) => {

@@ -28,6 +28,16 @@ export function createVersionedGameStorage(
 	});
 }
 
+function deserializeSavegame(value: string): TVersionedStorageEnvelope {
+	const envelope: unknown = JSON.parse(value);
+	if (envelope === null || typeof envelope !== 'object'
+		|| !('version' in envelope) || typeof envelope.version !== 'number'
+		|| !('data' in envelope) || envelope.data === null) {
+		throw new TypeError('Invalid savegame envelope');
+	}
+	return { version: envelope.version, data: envelope.data };
+}
+
 export function createBrowserGameStorage(
 	backend?: IKeyValueStorage,
 ): { storage: IStorageAdapter<TGameSnapshot>; persistent: boolean } {
@@ -36,6 +46,7 @@ export function createBrowserGameStorage(
 			id: 'infinite-constellations-savegame',
 			key: SAVEGAME_KEY,
 			storage: backend,
+			deserialize: deserializeSavegame,
 		});
 		return { storage: createVersionedGameStorage(localStorage), persistent: true };
 	} catch {

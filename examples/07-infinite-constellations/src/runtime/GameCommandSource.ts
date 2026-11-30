@@ -20,11 +20,15 @@ const GameCommandSourceBase = createDataSourceAdapter<
 	TGameCommand
 >()(NamedDataSource<TGameCommand>);
 
-/** A real CoreLoop Source shared by the browser UI and deterministic tests. */
+/** The command `Source` shared by the browser UI and deterministic tests. */
 export class GameCommandSource extends GameCommandSourceBase {
+	#acceptingCommands = true;
+	#consumedDuringTick = false;
+
 	constructor(id = 'infinite-constellations-commands') {
 		super({ id });
 		this.addListener('commands', (command) => {
+			this.#consumedDuringTick = true;
 			switch (command.kind) {
 				case 'place':
 					return [{ event: eventDictionary.placeRequested, meta: { x: command.x, y: command.y } }];
@@ -34,6 +38,24 @@ export class GameCommandSource extends GameCommandSourceBase {
 					return [{ event: eventDictionary.resetRequested, meta: {} }];
 			}
 		});
+	}
+
+	/** A tick can reach its per-`Source` limit before the command queue is empty. */
+	public drain(tick: () => void): void {
+		while (this.isActive()) {
+			this.#consumedDuringTick = false;
+			tick();
+			if (!this.#consumedDuringTick) break;
+		}
+	}
+
+	public stopAcceptingCommands(): void {
+		this.#acceptingCommands = false;
+	}
+
+	override _addDataPacket(command: TGameCommand): void {
+		if (!this.#acceptingCommands) throw new Error('The game is not accepting commands');
+		super._addDataPacket(command);
 	}
 
 	public place(x: number, y: number): void {

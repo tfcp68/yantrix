@@ -1,7 +1,7 @@
 {
 	"name": "07-infinite-constellations",
 	"type": "module",
-	"version": "0.5.4",
+	"version": "0.6.0",
 	"private": true,
 	"scripts": {
 		"dev": "vite",
@@ -21,6 +21,7 @@
 	"devDependencies": {
 		"@yantrix/core": "workspace:^",
 		"@yantrix/storage": "workspace:^",
+		"jsdom": "^25.0.1",
 		"typescript": "^5.9.2",
 		"vite": "^7.1.7",
 		"vitest": "^2.1.1"

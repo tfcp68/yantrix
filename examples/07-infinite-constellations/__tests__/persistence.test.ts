@@ -8,9 +8,13 @@ import {
 import { InMemoryStorageAdapter } from '@yantrix/storage';
 import { describe, expect, it, vi } from 'vitest';
 
+import { createInitialGameModel, toGameSnapshot } from '../src/domain/gameModel';
 import { createGameApplication } from '../src/runtime/createGameApplication';
 import {
+	createBrowserGameStorage,
 	createVersionedGameStorage,
+	SAVEGAME_KEY,
+	SAVEGAME_VERSION,
 	TGameSnapshot,
 } from '../src/runtime/storage';
 
@@ -51,6 +55,42 @@ describe('infinite Constellations persistence', () => {
 		const reloaded = await createGameApplication({ storage: createVersionedGameStorage(backing) });
 		expect(reloaded.store.get().board).toEqual({ '0:0': 'aurora', '1:0': 'umbra' });
 		await reloaded.dispose();
+	});
+
+	it.each([
+		{
+			name: 'null scores',
+			save: { version: SAVEGAME_VERSION, data: { ...toGameSnapshot(createInitialGameModel()), scores: null } },
+			phase: 'hydrate',
+		},
+		{ name: 'null envelope', save: null, phase: 'load' },
+		{ name: 'null data', save: { version: SAVEGAME_VERSION, data: null }, phase: 'load' },
+	])('starts a fresh game while preserving a save with $name', async ({ save, phase }) => {
+		const initial = createInitialGameModel();
+		const invalidSave = JSON.stringify(save);
+		const values = new Map([[SAVEGAME_KEY, invalidSave]]);
+		const backend = {
+			getItem: (key: string) => values.get(key) ?? null,
+			setItem: vi.fn((key: string, value: string) => { values.set(key, value); }),
+			removeItem: (key: string) => { values.delete(key); },
+		};
+		const { storage } = createBrowserGameStorage(backend);
+		const onStorageError = vi.fn();
+		const app = await createGameApplication({ storage, onStorageError, developmentChecks: false });
+		try {
+			expect(app.hydration.failures).toEqual([{ storageId: storage.id, phase, error: expect.any(TypeError) }]);
+			expect(onStorageError).toHaveBeenCalledWith(app.hydration.failures[0]);
+			expect(app.store.get()).toEqual(initial);
+			app.commands.place(2, 3);
+			await app.flushCommands();
+			expect(app.store.get().board['2:3']).toBe('aurora');
+		} finally {
+			await app.dispose();
+		}
+		expect(backend.setItem).not.toHaveBeenCalled();
+		expect(values.get(SAVEGAME_KEY)).toBe(invalidSave);
+		values.delete(SAVEGAME_KEY);
+		expect(await storage.load()).toBeNull();
 	});
 
 	it('reports hydration failures but keeps the game operational', async () => {

@@ -6,7 +6,9 @@ import {
 	coordinateKey,
 	createInitialGameModel,
 	findCompletedLines,
+	hydrateGameSnapshot,
 	migrateSnapshotV1,
+	toGameSnapshot,
 } from '../src/domain/gameModel';
 
 describe('infinite Constellations domain', () => {
@@ -94,6 +96,29 @@ describe('infinite Constellations domain', () => {
 		expect(next.currentPlayer).toBe('umbra');
 
 		expect(applyNova(model, 9, 9)).toBe(model);
+	});
+
+	it.each([
+		{ currentPlayer: 'missing' },
+		{ turn: -1 },
+		{ scores: { aurora: 1, umbra: 1.5 } },
+		{ nova: { aurora: 1 } },
+		{ board: [] },
+		{ board: { '1:2': 'missing' } },
+		{ board: { '9007199254740992:0': 'aurora' } },
+		{ board: { '0:1:2': 'umbra' } },
+	])('rejects malformed snapshot fields %j', (invalid) => {
+		const initial = createInitialGameModel();
+		expect(() => hydrateGameSnapshot(initial, { ...toGameSnapshot(initial), ...invalid })).toThrow(TypeError);
+	});
+
+	it('rejects a malformed v1 cell before producing a partial board', () => {
+		expect(() => migrateSnapshotV1({
+			cells: [{ x: 0, y: 0, player: 'aurora' }, { x: 0.5, y: 1, player: 'umbra' }],
+			currentPlayer: 'aurora',
+			scores: { aurora: 0, umbra: 0 },
+			turn: 2,
+		})).toThrow(TypeError);
 	});
 
 	it('migrates the v1 array savegame into the v2 JSON-safe sparse snapshot', () => {

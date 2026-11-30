@@ -53,9 +53,11 @@ export class GameView {
 			if (Number.isSafeInteger(x) && Number.isSafeInteger(y)) this.#setCamera(x, y);
 		});
 		this.#listen(element('resetGame'), 'click', () => this.#confirmReset());
-		for (const button of document.querySelectorAll<HTMLButtonElement>('[data-pan]')) {
+		for (const button of element('panControls').getElementsByTagName('button')) {
+			const pan = button.dataset.pan;
+			if (pan === undefined) continue;
 			this.#listen(button, 'click', () => {
-				const [dx, dy] = (button.dataset.pan ?? '0,0').split(',').map(Number);
+				const [dx, dy] = pan.split(',').map(Number);
 				if (dx === 0 && dy === 0) {
 					const action = this.#lastModel?.lastAction;
 					this.#setCamera(action?.x ?? 0, action?.y ?? 0);
@@ -244,12 +246,12 @@ export class GameView {
 				cell.type = 'button';
 				cell.className = `cell${player ? ` ${player}` : ''}${x === 0 && y === 0 ? ' origin' : ''}`;
 				cell.role = 'gridcell';
-				cell.title = `${x}:${y}${player ? ` · ${playerName(player)}` : ''}`;
+				cell.title = `${x}:${y}${player ? ` \u00B7 ${playerName(player)}` : ''}`;
 				cell.setAttribute('aria-label', cell.title);
 				if (player) {
 					const star = document.createElement('span');
 					star.className = 'star';
-					star.textContent = player === 'aurora' ? '✦' : '◆';
+					star.textContent = player === 'aurora' ? '\u2726' : '\u25C6';
 					cell.append(star);
 				}
 				cell.addEventListener('click', () => {

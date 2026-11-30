@@ -428,6 +428,9 @@ importers:
       '@yantrix/storage':
         specifier: workspace:^
         version: link:../../packages/storage
+      jsdom:
+        specifier: ^25.0.1
+        version: 25.0.1
       typescript:
         specifier: ^5.9.2
         version: 5.9.2

@@ -104,19 +104,33 @@ export async function createGameApplication({
 	loop.start();
 	persistence.start();
 
+	async function flushCommands(): Promise<void> {
+		commands.drain(() => loop.tick());
+		await loop.whenIdle();
+	}
+
+	let disposal: Promise<void> | undefined;
+	async function shutdown(): Promise<void> {
+		try {
+			await flushCommands();
+		} finally {
+			loop.unregisterSource(commands.id);
+			loop.unregisterSlice(slice.id);
+			loop.stop();
+			await persistence.stop(true);
+		}
+	}
+
 	return {
 		store,
 		loop,
 		commands,
 		persistence,
 		hydration,
-		flushCommands: async () => {
-			loop.tick();
-			await loop.whenIdle();
-		},
-		dispose: async () => {
-			loop.stop();
-			await persistence.stop(true);
+		flushCommands,
+		dispose: () => {
+			commands.stopAcceptingCommands();
+			return disposal ??= Promise.resolve().then(shutdown);
 		},
 	};
 }

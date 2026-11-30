@@ -50,8 +50,8 @@ export function coordinateKey(x: number, y: number): TCoordinateKey {
 	return `${x}:${y}`;
 }
 
-export function isBoardCoordinate(value: number): boolean {
-	return Number.isSafeInteger(value);
+export function isBoardCoordinate(value: unknown): value is number {
+	return typeof value === 'number' && Number.isSafeInteger(value);
 }
 
 export function otherPlayer(player: TPlayer): TPlayer {
@@ -200,7 +200,7 @@ export function applyNova(model: Readonly<TGameModel>, x: number, y: number): TG
 	}));
 }
 
-export function toGameSnapshot(model: Readonly<TGameModel>): TGameSnapshot {
+export function toGameSnapshot(model: Readonly<TGameSnapshot>): TGameSnapshot {
 	return {
 		board: model.board,
 		currentPlayer: model.currentPlayer,
@@ -210,23 +210,58 @@ export function toGameSnapshot(model: Readonly<TGameModel>): TGameSnapshot {
 	};
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	if (typeof value !== 'object' || value === null) return false;
+	const prototype = Object.getPrototypeOf(value);
+	return prototype === Object.prototype || prototype === null;
+}
+
+function isPlayer(value: unknown): value is TPlayer {
+	return value === 'aurora' || value === 'umbra';
+}
+
+function isCount(value: unknown): boolean {
+	return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isPlayerCounts(value: unknown): boolean {
+	return isRecord(value) && PLAYERS.every(player => isCount(value[player]));
+}
+
+function assertGameSnapshot(snapshot: unknown): asserts snapshot is TGameSnapshot {
+	if (!isRecord(snapshot) || !isRecord(snapshot.board)) throw new TypeError('Invalid savegame board');
+	if (!isPlayer(snapshot.currentPlayer)) throw new TypeError('Invalid savegame current player');
+	if (!isCount(snapshot.turn)) throw new TypeError('Invalid savegame turn');
+	if (!isPlayerCounts(snapshot.scores)) throw new TypeError('Invalid savegame scores');
+	if (!isPlayerCounts(snapshot.nova)) throw new TypeError('Invalid savegame Nova charges');
+	for (const [key, player] of Object.entries(snapshot.board)) {
+		const [x, y] = key.split(':').map(Number);
+		if (!isBoardCoordinate(x) || !isBoardCoordinate(y) || coordinateKey(x, y) !== key || !isPlayer(player)) {
+			throw new TypeError(`Invalid savegame board entry at ${key}`);
+		}
+	}
+}
+
 export function hydrateGameSnapshot(
 	model: Readonly<TGameModel>,
-	snapshot: TGameSnapshot,
+	snapshot: unknown,
 ): TGameModel {
+	assertGameSnapshot(snapshot);
 	return mergeModelObject(model as TGameModel, {
-		...snapshot,
+		...toGameSnapshot(snapshot),
 		lastAction: null,
 		notice: 'Savegame restored.',
 	});
 }
 
 export function migrateSnapshotV1(snapshot: TGameSnapshotV1): TGameSnapshot {
+	if (!Array.isArray(snapshot.cells)) throw new TypeError('Invalid v1 savegame cells');
 	const board: TBoard = {};
 	for (const cell of snapshot.cells) {
-		if (isBoardCoordinate(cell.x) && isBoardCoordinate(cell.y) && PLAYERS.includes(cell.player)) {
-			board[coordinateKey(cell.x, cell.y)] = cell.player;
+		if (!cell || !isBoardCoordinate(cell.x) || !isBoardCoordinate(cell.y) || !isPlayer(cell.player)) {
+			throw new TypeError('Invalid v1 savegame cell');
 		}
+		board[coordinateKey(cell.x, cell.y)] = cell.player;
 	}
 	return {
 		board,

@@ -27,7 +27,7 @@ export function ensureWorkspaceBuild({ workspaceRoot, exists, runBuild }) {
 	if (missing.length === 0)
 		return false;
 
-	console.log(`Preparing Yantrix workspace packages (${missing.length} missing entrypoint${missing.length === 1 ? '' : 's'})…`);
+	console.log(`Preparing Yantrix workspace packages (${missing.length} missing entrypoint${missing.length === 1 ? '' : 's'})\u2026`);
 	if (runBuild() !== 0) {
 		throw new Error('Failed to build Yantrix workspace dependencies');
 	}

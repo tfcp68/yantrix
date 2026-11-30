@@ -6,7 +6,7 @@ import { createGameApplication } from '../src/runtime/createGameApplication';
 import { createVersionedGameStorage } from '../src/runtime/storage';
 
 describe('infinite Constellations runtime vertical slice', () => {
-	it('runs Source → generated FSM → emitted Effect → Model → Destination', async () => {
+	it('runs Source -> generated FSM -> emitted Effect -> Model -> Destination', async () => {
 		const render = vi.fn();
 		const storage = createVersionedGameStorage(
 			new InMemoryStorageAdapter<TVersionedStorageEnvelope>({ id: 'game' }),
@@ -40,6 +40,46 @@ describe('infinite Constellations runtime vertical slice', () => {
 		expect(app.store.get().board).toEqual({ '0:0': 'aurora', '1:0': 'umbra' });
 		expect(commits).toHaveBeenCalledOnce();
 		await app.dispose();
+	});
+
+	it.each(['queued', 'flushing'])('finishes %s placements and saves them on disposal', async (state) => {
+		const storage = createVersionedGameStorage(
+			new InMemoryStorageAdapter<TVersionedStorageEnvelope>({ id: 'game' }),
+		);
+		const app = await createGameApplication({ storage });
+		const emit = app.commands.eventEmitter.bind(app.commands);
+		// Simulate the per-tick drain limit with two commands.
+		vi.spyOn(app.commands, 'eventEmitter').mockImplementation(function* () {
+			const first = emit().next();
+			if (!first.done) yield first.value;
+		});
+		app.commands.place(3, 4);
+		app.commands.place(4, 4);
+		const flush = state === 'flushing' ? app.flushCommands() : Promise.resolve();
+		const dispose = app.dispose();
+		expect(() => app.commands.reset()).toThrow('not accepting commands');
+		await Promise.all([flush, dispose, app.dispose()]);
+
+		expect(app.store.get().turn).toBe(2);
+		expect(await storage.load()).toMatchObject({ board: { '3:4': 'aurora', '4:4': 'umbra' }, turn: 2 });
+		expect(app.commands.isActive()).toBe(false);
+		expect(app.persistence.isRunning()).toBe(false);
+	});
+
+	it('closes the runtime and saves a committed move after a subscriber fails during disposal', async () => {
+		const storage = createVersionedGameStorage(
+			new InMemoryStorageAdapter<TVersionedStorageEnvelope>({ id: 'game' }),
+		);
+		const app = await createGameApplication({ storage });
+		app.store.subscribe(() => {
+			throw new Error('subscriber failed');
+		});
+		app.commands.place(2, 1);
+
+		await expect(app.dispose()).rejects.toBeInstanceOf(AggregateError);
+		expect(await storage.load()).toMatchObject({ board: { '2:1': 'aurora' }, turn: 1 });
+		expect(app.loop.getBus().isRunning()).toBe(false);
+		expect(app.persistence.isRunning()).toBe(false);
 	});
 
 	it('keeps invalid gameplay commands as end-to-end no-ops', async () => {
