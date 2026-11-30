@@ -84,7 +84,8 @@ Generate the diagrams as TypeScript modules named `Catalog` and `LoanDesk`, in t
 `stockChanged` copies the count from `Event Meta`, and `loanApproved` records the member's loan.
 
 `TLibraryEvent` combines the `Event` IDs from `Catalog` and `LoanDesk`. The `CoreLoop` accepts both generated `Slices` and rejects an `Event` ID from another diagram at compile time.
-`TLibraryEventMeta` combines their metadata contracts. The diagram declares the `memberId` field, and the `loanApproved` handler checks that its value is a string.
+`TLibraryEventMeta` combines their metadata contracts. Pass it to both `Slice` factories so each generated `FSM` accepts the `Event Meta` that the other diagram produces.
+The diagram declares the `memberId` field, and the `loanApproved` handler checks that its value is a string.
 
 ```ts
 import { AbstractBaseClass, CoreLoop, createEventBus, EffectScheduler, ModelStore, type TEventBusOrder } from '@yantrix/core';

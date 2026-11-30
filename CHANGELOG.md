@@ -62,6 +62,10 @@ A generated TypeScript `FSM` with no declared `Events` has the `Event` type `nev
 To supply a handwritten `Event Adapter`, pass it to the constructor, for example `new ClockAutomata(adapter)`, then call
 `loop.registerAutomata(machine)`. TypeScript infers the `Event` IDs and `Event Meta` from that adapter.
 
+Generated TypeScript `FSM` classes are generic. Use the class name as the instance type, for example
+`TrafficLightAutomata`, instead of `InstanceType<typeof TrafficLightAutomata>`, which resolves its type parameters to
+their constraints.
+
 Install `@yantrix/providers` and import `IntervalTimerDataSource` and `createHTTPRequestAdapter` from it. In 0.5.5 both were available from `@yantrix/automata` and `@yantrix/core`.
 
 ```sh
