@@ -1,6 +1,6 @@
 import { ModuleNames } from '@yantrix/codegen';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { generateAndSave } from './fixtures/utils.js';
+import { generateAndSave, generateAndSaveFiles } from './fixtures/utils.js';
 
 // ============================================================
 // Automata A: ValueFunctions
@@ -61,9 +61,9 @@ end note
 // Automata B: CollectionFunctions
 // One self-looping state covering all array/object operations.
 // makeColPayload() factory creates fresh objects each call to
-// prevent lodash mutation side effects (_.set, _.reverse, _.merge).
+// prevent lodash mutation side effects (_.reverse, _.merge).
 // ============================================================
-// Each mutating function (setAttr/_.set, merge/_.merge, reverse/_.reverse) gets
+// Each mutating function (merge/_.merge, reverse/_.reverse) gets
 // its own payload key so mutations don't bleed into sibling computations.
 const collInput = `stateDiagram-v2
 	[*] --> Coll: eval
@@ -73,6 +73,7 @@ note left of Coll
 	#{med_r}      <= med($cNums=[])
 	#{sumsq_r}    <= sumsq($cNums=[])
 	#{setAttr_r}  <= setAttr($saObj, $saPath, $saVal)
+	#{unsetAttr_r} <= unsetAttr($saObj, $saPath)
 	#{omit_r}     <= omit($cObj, $cKey)
 	#{pick_r}     <= pick($cObj, $cKey)
 	#{merge_r}    <= merge($mBase, $mPatch)
@@ -91,6 +92,28 @@ note left of Coll
 	#{isEq_r}     <= isEqual($eqA, $eqB)
 end note
 `;
+
+it.each([
+	ModuleNames.JavaScript,
+	ModuleNames.TypeScript,
+	ModuleNames.PureJavaScript,
+	ModuleNames.PureTypeScript,
+])('preserves the input for an empty set path and inherited unset path in %s', async (lang) => {
+	const input = `stateDiagram-v2
+	[*] --> Updated: Update
+note right of Updated
+	#{assigned} <= setAttr($record, $setPath, $value)
+	#{removed} <= unsetAttr($record, $unsetPath)
+end note`;
+	const entry = await generateAndSaveFiles({ input, automataName: 'PathUpdates', lang }, `path_updates_${lang}`);
+	const mod = await import(entry);
+	const machine = mod.PathUpdates ? new mod.PathUpdates() : mod.createPathUpdates();
+	const record = { a: 1 };
+	machine.dispatch({ action: mod.actionsDictionary.Update, payload: { record, setPath: '', value: 2, unsetPath: 'constructor.name' } });
+	const { assigned, removed } = machine.getContext().context;
+	expect(assigned).toBe(record);
+	expect(removed).toBe(record);
+});
 
 describe('builtin functions codegen', async () => {
 	await generateAndSave({ input: valueInput, automataName: 'ValueFunctions', lang: ModuleNames.JavaScript }, 'builtinValue');
@@ -391,7 +414,7 @@ describe('builtin functions codegen', async () => {
 		function makeColPayload(override: Record<string, unknown> = {}) {
 			return {
 				cNums: [1, 2, 3],
-				// saObj/saPath/saVal: exclusive to setAttr (_.set mutates saObj)
+				// saObj/saPath/saVal: exclusive to setAttr/unsetAttr
 				saObj: { a: 1 },
 				saPath: 'a',
 				saVal: 99,
@@ -447,7 +470,23 @@ describe('builtin functions codegen', async () => {
 		describe('setAttr', () => {
 			it('setAttr({a:1}, b, 2) = {a:1, b:2}', () => expect(dispatch({ saObj: { a: 1 }, saPath: 'b', saVal: 2 }).setAttr_r).toStrictEqual({ a: 1, b: 2 }));
 			it('setAttr({a:1}, a, 99) overwrites', () => expect(dispatch({ saObj: { a: 1 }, saPath: 'a', saVal: 99 }).setAttr_r).toStrictEqual({ a: 99 }));
-			it('setAttr(null, k, 1) = null (lodash _.set returns null for null input)', () => expect(dispatch({ saObj: null, saPath: 'k', saVal: 1 }).setAttr_r).toBeNull());
+			it('setAttr(null, k, 1) = null', () => expect(dispatch({ saObj: null, saPath: 'k', saVal: 1 }).setAttr_r).toBeNull());
+			it('setAttr does not mutate its input', () => {
+				const saObj = { a: { b: 1 } };
+				const r = dispatch({ saObj, saPath: 'a.b', saVal: 2 }).setAttr_r;
+				expect(r).toStrictEqual({ a: { b: 2 } });
+				expect(saObj).toStrictEqual({ a: { b: 1 } });
+			});
+		});
+
+		describe('unsetAttr', () => {
+			it('unsetAttr({a:1, b:2}, b) = {a:1}', () => expect(dispatch({ saObj: { a: 1, b: 2 }, saPath: 'b' }).unsetAttr_r).toStrictEqual({ a: 1 }));
+			it('unsetAttr does not mutate its input', () => {
+				const saObj = { a: 1, b: 2 };
+				dispatch({ saObj, saPath: 'b' });
+				expect(saObj).toStrictEqual({ a: 1, b: 2 });
+			});
+			it('unsetAttr(null, k) = null', () => expect(dispatch({ saObj: null, saPath: 'k' }).unsetAttr_r).toBeNull());
 		});
 
 		describe('omit', () => {
