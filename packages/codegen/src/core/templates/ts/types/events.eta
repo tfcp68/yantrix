@@ -12,8 +12,11 @@ function isDeclaredEvent(value: unknown): value is T<%~ it.className %>Event {
 type TInputEvent = <%~ inputs.map(({ name }) => 'typeof eventDictionary[' + JSON.stringify(name) + ']').join(' | ') || 'never' %>;
 type TInputMeta<_Empty> =
 <% if (inputs.length === 0) { %>  Record<never, never><% } %>
-<% for (const { name, readsMeta } of inputs) { %>
-  & Record<typeof eventDictionary[<%~ JSON.stringify(name) %>], <%~ readsMeta ? 'object' : '_Empty' %>>
+<% for (const { name, reads } of inputs) { %>
+  & Record<typeof eventDictionary[<%~ JSON.stringify(name) %>], <% if (reads.size === 0) { %>_Empty<% } else { %>object & {
+<% for (const [key, optional] of reads) { %>
+    <%~ JSON.stringify(key) %><%~ optional ? '?' : '' %>: unknown;
+<% } %>  }<% } %>>
 <% } %>;
 
 type TProducedMeta =
@@ -26,4 +29,4 @@ type TProducedMeta =
 <% } %>;
 
 export type T<%~ it.className %>EventMeta = TProducedMeta & TInputMeta<unknown>;
-type TMachineMeta<Inputs extends Record<TInputEvent, unknown>> = TProducedMeta & Pick<Inputs, TInputEvent>;
+type TMachineMeta<Inputs extends TInputMeta<unknown>> = TProducedMeta & Pick<Inputs, TInputEvent>;

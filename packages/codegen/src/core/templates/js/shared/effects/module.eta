@@ -50,7 +50,7 @@ export function create<%~ it.className %>EffectMatrix<% if (it.hasTypes) { %><
 
 export function create<%~ it.className %>Slice<% if (it.hasTypes) { %><
   ModelType extends object = T<%~ it.className %>DataModel,
-  Inputs extends Record<TInputEvent, unknown> = TInputMeta<null>,
+  Inputs extends TInputMeta<unknown> = TInputMeta<null>,
 ><% } %>(
   modelTransformers<% if (it.hasTypes) { %>: T<%~ it.className %>ModelTransformers<ModelType><% } %>,
 )<% if (it.hasTypes) { %>: AutomataSlice<ModelType, T<%~ it.className %>Event, TMachineMeta<Inputs>><% } %> {

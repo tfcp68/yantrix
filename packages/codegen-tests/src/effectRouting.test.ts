@@ -4,9 +4,26 @@ import { ModuleNames } from '@yantrix/codegen';
 import { AutomataEventAdapter, CoreLoop, EffectScheduler, EventDictionary, ModelStore } from '@yantrix/core';
 import ts from 'typescript';
 import { expect, it } from 'vitest';
-import { generateAndSave, saveFile } from './fixtures/utils';
+import { generateAndSave, generateAutomata, saveFile } from './fixtures/utils';
 
 const generated = fileURLToPath(new URL('./fixtures/generated', import.meta.url));
+
+function checkConsumer(file: string) {
+	const program = ts.createProgram([path.join(generated, file)], {
+		module: ts.ModuleKind.NodeNext,
+		target: ts.ScriptTarget.ES2022,
+		types: ['node'],
+		strict: true,
+		noUncheckedIndexedAccess: true,
+		noEmit: true,
+	});
+	const diagnostics = ts.formatDiagnostics(ts.getPreEmitDiagnostics(program), {
+		getCanonicalFileName: name => name,
+		getCurrentDirectory: () => generated,
+		getNewLine: () => '\n',
+	});
+	expect(diagnostics).toBe('');
+}
 
 async function generateRoutingSlice(
 	event: string,
@@ -169,17 +186,7 @@ it('type-checks independently generated slices on a loop restricted to their com
 		deferred.setEventAdapter(external);
 		deferred.eventAdapter!.handleEvent({ event: 1, meta: { amount: 2 } });
 	`, 'ts');
-	const consumer = path.join(generated, 'routing_consumer_generated.ts');
-	const program = ts.createProgram([consumer], {
-		module: ts.ModuleKind.NodeNext,
-		target: ts.ScriptTarget.ES2022,
-		types: ['node'],
-		strict: true,
-		noUncheckedIndexedAccess: true,
-		noEmit: true,
-	});
-	expect(ts.getPreEmitDiagnostics(program).map(diagnostic => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')))
-		.toEqual([]);
+	checkConsumer('routing_consumer_generated.ts');
 	const { NoEvents, actionsDictionary, statesDictionary } = await import(path.join(generated, 'routing_none_ts_generated.ts'));
 	const external = new AutomataEventAdapter<1, { 1: { amount: number } }>();
 	external.setEventValidator((id: unknown): id is 1 => id === 1);
@@ -203,3 +210,112 @@ it('type-checks independently generated slices on a loop restricted to their com
 	machine.setEventAdapter(null);
 	expect(machine.validateEvent(1)).toBe(false);
 }, 30000);
+
+it('checks the metadata fields that listeners read across generated slices', async () => {
+	await generateAndSave({
+		lang: ModuleNames.TypeScript,
+		automataName: 'Catalog',
+		input: `stateDiagram-v2
+			[*] --> Idle: Init
+			Idle --> Active: Apply
+			note right of Idle
+				+Init
+				subscribe/copyRequested Apply ($who) <= ($memberId)
+				subscribe/copyRequested Apply ($alternate) <= ($memberId='guest')
+				subscribe/restock Apply ($copies)
+			end note
+			note right of Active
+				effect/stockChanged <= (copies)
+			end note`,
+	}, 'routing_catalog');
+	for (const [name, field] of [['LoanDesk', 'memberId'], ['WrongDesk', 'id']] as const) {
+		await generateAndSave({
+			lang: ModuleNames.TypeScript,
+			automataName: name,
+			input: `stateDiagram-v2
+				[*] --> Idle: Init
+				Idle --> Active: Apply
+				note right of Idle
+					+Init
+					subscribe/checkoutRequested Apply ($who, $note) <= ($memberId, $note=$alternate)
+				end note
+				note right of Active
+					#{${field}} <= $who
+					emit/copyRequested (#${field})
+					effect/receipt <= (${field})
+				end note`,
+		}, `routing_${name}`);
+	}
+	saveFile('routing_field_consumer', `
+		import { CoreLoop } from '@yantrix/core';
+		import {
+			createCatalogSlice, eventDictionary as catalog, type TCatalogEvent, type TCatalogEventMeta,
+		} from './routing_catalog_generated.js';
+		import {
+			createLoanDeskEventAdapter, createLoanDeskSlice, eventDictionary as desk, LoanDesk, type TLoanDeskEvent,
+			type TLoanDeskEventMeta,
+		} from './routing_LoanDesk_generated.js';
+		import {
+			createWrongDeskSlice, type TWrongDeskEvent, type TWrongDeskEventMeta,
+		} from './routing_WrongDesk_generated.js';
+
+		type Model = { available: number };
+		type Meta = TCatalogEventMeta & TLoanDeskEventMeta;
+		declare const library: CoreLoop<TCatalogEvent | TLoanDeskEvent, Meta, Model>;
+		const keep = (_event: unknown, model: Readonly<Model>) => model;
+		const catalogSlice = createCatalogSlice<Model, Meta>({ stockChanged: keep });
+		library.registerSlice(catalogSlice);
+		library.registerSlice(createLoanDeskSlice<Model, Meta>({ receipt: keep }));
+		catalogSlice.dispatchEvent({ event: catalog.copyRequested, meta: { memberId: 'A' } });
+		// @ts-expect-error Custom Slice drivers must also supply the requested Event's metadata.
+		catalogSlice.dispatchEvent({ event: catalog.copyRequested, meta: { copies: 1 } });
+		// @ts-expect-error One Catalog listener needs memberId even though another has a fallback for it.
+		const omitted: TCatalogEventMeta[typeof catalog.copyRequested] = {};
+
+		const bus = library.getBus();
+		bus.dispatch({ event: desk.checkoutRequested, meta: { memberId: 'A' } });
+		bus.dispatch({ event: desk.checkoutRequested, meta: { memberId: 'A', note: 'reserved' } });
+		bus.dispatch({ event: desk.checkoutRequested, meta: { memberId: 'A', alternate: 'walk-in' } });
+		const restock = { event: catalog.restock, meta: { copies: 1 } };
+		bus.dispatch(restock, { event: desk.checkoutRequested, meta: { memberId: 'B' } });
+		// @ts-expect-error The listener reads memberId, regardless of its Action Payload name, who.
+		bus.dispatch({ event: desk.checkoutRequested, meta: { memberID: 'A' } });
+		// @ts-expect-error The restock command's fields cannot stand in for checkoutRequested's fields.
+		bus.dispatch({ event: desk.checkoutRequested, meta: { copies: 1 } });
+		// @ts-expect-error The second command must still carry memberId in a mixed batch.
+		bus.dispatch(restock, { event: desk.checkoutRequested, meta: { copies: 1 } });
+
+		type MissingMember = Record<typeof desk.checkoutRequested, { note: string }>;
+		// @ts-expect-error An explicit input map must provide memberId. Only note has a fallback.
+		createLoanDeskSlice<Model, MissingMember>({ receipt: keep });
+		// @ts-expect-error The same input constraint applies to the generated machine.
+		new LoanDesk<MissingMember>();
+		// @ts-expect-error The adapter reads memberId even if used independently.
+		createLoanDeskEventAdapter<MissingMember>();
+
+		type WrongMeta = TCatalogEventMeta & TWrongDeskEventMeta;
+		declare const mismatch: CoreLoop<TCatalogEvent | TWrongDeskEvent, WrongMeta, Model>;
+		mismatch.registerSlice(createCatalogSlice<Model, WrongMeta>({ stockChanged: keep }));
+		// @ts-expect-error WrongDesk emits id, but Catalog reads memberId from copyRequested.
+		mismatch.registerSlice(createWrongDeskSlice<Model, WrongMeta>({ receipt: keep }));
+	`, 'ts');
+	checkConsumer('routing_field_consumer_generated.ts');
+}, 30000);
+
+it('rejects a local producer missing a field read by a listener in the same diagram', async () => {
+	await expect(generateAutomata({
+		lang: ModuleNames.TypeScript,
+		automataName: 'MissingField',
+		input: `stateDiagram-v2
+			[*] --> Idle: Init
+			Idle --> Active: Apply
+			note right of Idle
+				+Init
+				subscribe/copyRequested Apply ($who) <= ($memberId)
+				emit/copyRequested (#memberId)
+			end note
+			note right of Active
+				emit/copyRequested (#id)
+			end note`,
+	})).rejects.toThrow(/copyRequested.*memberId/);
+});

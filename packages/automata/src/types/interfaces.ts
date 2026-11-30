@@ -734,7 +734,7 @@ export interface IAutomataSlice<
 	 * @param event - The `Event` object to queue.
 	 * @returns The current instance of `IAutomataSlice`.
 	 */
-	dispatchEvent: (event: TAutomataEventMetaType<EventType, EventMetaType>) => this;
+	dispatchEvent: <Key extends EventType>(event: TAutomataEventMetaType<Key, EventMetaType>) => this;
 
 	/**
 	 * Starts the automata slice.
@@ -813,7 +813,9 @@ export interface IAutomataEventBus<
 	 * @param events The events to dispatch.
 	 * @returns This event bus instance.
 	 */
-	dispatch: (...events: TAutomataEventStack<EventType, EventMetaType>) => this;
+	dispatch: <Keys extends EventType[]>(
+		...events: { [I in keyof Keys]: TAutomataEventMetaType<Keys[I], EventMetaType> }
+	) => this;
 
 	/**
 	 * Get the current event stack.

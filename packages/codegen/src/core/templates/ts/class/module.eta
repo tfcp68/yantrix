@@ -1,5 +1,5 @@
 <% const diagramHasEvents = it.eventMetaContracts.length > 0; %>
-<% if (diagramHasEvents) { %>export class <%~ it.className %><Inputs extends Record<TInputEvent, unknown> = TInputMeta<null>> extends GenericAutomata<T<%~ it.className %>Event, TMachineMeta<Inputs>> {
+<% if (diagramHasEvents) { %>export class <%~ it.className %><Inputs extends TInputMeta<unknown> = TInputMeta<null>> extends GenericAutomata<T<%~ it.className %>Event, TMachineMeta<Inputs>> {
 <% } else { %>export class <%~ it.className %><
   EventType extends number = never,
   EventMetaType extends Record<EventType, unknown> = Record<EventType, unknown>,

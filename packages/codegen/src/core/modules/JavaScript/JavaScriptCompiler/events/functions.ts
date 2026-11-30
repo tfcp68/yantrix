@@ -5,6 +5,8 @@ import {
 	getReferenceIdentifier,
 	isDataObject,
 	isFullEmit,
+	isFunctionCall,
+	isPayloadReference,
 	KeyItem,
 	RawKeyItem,
 	subscribeHasMeta,
@@ -57,6 +59,25 @@ export function getEffectEventCodeModel(effect: EffectStatement): TEventCodeVM {
 			defaultExpressionValueRight: null,
 		})),
 	};
+}
+
+export function getListenerExpressionFields(event: SubscribeStatement): string[] {
+	const fields = new Set<string>();
+	const visit = (item: KeyItem) => {
+		if (isFunctionCall(item)) {
+			item.args.forEach(visit);
+		} else if (isDataObject(item)) {
+			if (isPayloadReference(item.reference)) fields.add(getReferenceIdentifier(item));
+			if (item.assignedExpression) visit(item.assignedExpression);
+		}
+	};
+	for (const item of subscribeHasMeta(event) ? event.metaItems : event.payload) {
+		// Direct reads are described by the bound payload entries. A fallback or a computed
+		// expression can also use incoming fields, even if the direct read has another name.
+		if (!isDataObject(item)) visit(item);
+		else if (item.assignedExpression) visit(item.assignedExpression);
+	}
+	return [...fields];
 }
 
 export function getEventMetaModel(props: {

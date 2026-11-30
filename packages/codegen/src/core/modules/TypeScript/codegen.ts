@@ -7,10 +7,10 @@ import { JavaScriptCompiler } from '../JavaScript/JavaScriptCompiler';
 import { TEventEmitterVM, TEventListenerVM } from '../JavaScript/JavaScriptCompiler/events/core';
 
 function getEventMetaContracts(emitters: TEventEmitterVM[], listeners: TEventListenerVM[]) {
-	const contracts = new Map<string, { shapes: string[][]; readsMeta: boolean }>();
+	const contracts = new Map<string, { shapes: string[][]; reads: Map<string, boolean> }>();
 	for (const { events } of emitters) {
 		for (const { eventIdentifier, metaEntries } of events) {
-			const contract = contracts.get(eventIdentifier) ?? { shapes: [], readsMeta: false };
+			const contract = contracts.get(eventIdentifier) ?? { shapes: [], reads: new Map<string, boolean>() };
 			const keys = metaEntries.map(entry => entry.targetProperty).sort();
 			const knownShape = contract.shapes.some(shape =>
 				shape.length === keys.length && shape.every((key, index) => key === keys[index]),
@@ -21,9 +21,19 @@ function getEventMetaContracts(emitters: TEventEmitterVM[], listeners: TEventLis
 			contracts.set(eventIdentifier, contract);
 		}
 	}
-	for (const { eventIdentifier, payloadEntries } of listeners) {
-		const contract = contracts.get(eventIdentifier) ?? { shapes: [], readsMeta: false };
-		contract.readsMeta ||= payloadEntries.length > 0;
+	for (const { eventIdentifier, payloadEntries, expressionFields } of listeners) {
+		const contract = contracts.get(eventIdentifier) ?? { shapes: [], reads: new Map<string, boolean>() };
+		for (const key of expressionFields) {
+			if (!contract.reads.has(key)) contract.reads.set(key, true);
+		}
+		for (const { source, defaultExpressionValueRight } of payloadEntries) {
+			if (source.kind !== 'defaultProperty') continue;
+			const optional = source.fallbackExpression !== null || defaultExpressionValueRight !== null;
+			if (!optional && contract.shapes.some(keys => !keys.includes(source.identifier))) {
+				throw new Error(`Event "${eventIdentifier}" is emitted without required Event Meta field "${source.identifier}"`);
+			}
+			contract.reads.set(source.identifier, optional && (contract.reads.get(source.identifier) ?? true));
+		}
 		contracts.set(eventIdentifier, contract);
 	}
 	return Array.from(contracts, ([name, contract]) => ({ name, ...contract }));
