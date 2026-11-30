@@ -1,7 +1,8 @@
 eventAdapter.addEventListener(
   eventDictionary["<%~ it.listener.eventIdentifier %>"],
-  <% if (it.listener.payloadEntries.length > 0) { %>({ meta: _payload = null })<% } else { %>()<% } %> => {
-    return {
+  <% if (it.listener.payloadEntries.length > 0) { %>(<% if (it.hasTypes) { %>{ meta }<% } else { %>{ meta: _payload = null }<% } %>)<% } else { %>()<% } %> => {
+<% if (it.listener.payloadEntries.length > 0 && it.hasTypes) { %>    const _payload: Record<string, unknown> | null = meta == null ? null : Object(meta);
+<% } %>    return {
       action: actionsDictionary["<%~ it.listener.actionName %>"],
       payload: {
         <%~ it.listener.payloadEntries.map((entry) => include('../payload', { entry })).join(',\n        ') %>

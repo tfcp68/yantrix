@@ -114,8 +114,12 @@ The `Slice` contains both that matrix and a generated `FSM` instance, so applica
 code normally registers `slice` through `CoreLoop.registerSlice()` rather than
 registering `matrix` and the `FSM` independently.
 
-TypeScript output additionally exports `TSliderDataModel`,
-`TSliderEffectEvent`, `TSliderEventMeta` and `TSliderModelTransformers`. Because
+TypeScript output additionally exports `TSliderEvent`, every `Event` ID the diagram declares.
+`TSliderEventMeta` covers every declared `Event`. When several diagrams share one `CoreLoop`, pass the loop's
+`Event Meta` as the second type argument: `createSliderSlice<Model, TLoopEventMeta>(...)`.
+See [Library Checkout](../examples/1100_library_checkout.html).
+
+The diagram also exports `TSliderDataModel`, `TSliderEffectEvent` and `TSliderModelTransformers`. Because
 the diagram does not describe the complete global `Data Model` schema, the
 factory is generic and its default model type is `Record<string, unknown>`.
 

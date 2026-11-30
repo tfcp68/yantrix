@@ -5,7 +5,7 @@ import { useFSM } from '@yantrix/react';
 import { useEffect } from 'react';
 
 /** Connects a TLA instance to React and registers it with the shared CoreLoop. */
-export const useMultiTrafficLight = (instance: InstanceType<typeof TLA>): TTrafficLightDisplayProps => {
+export const useMultiTrafficLight = (instance: TLA): TTrafficLightDisplayProps => {
 	const { getContext, state } = useFSM(instance);
 	const { context } = getContext();
 	const loop = useCoreLoop();

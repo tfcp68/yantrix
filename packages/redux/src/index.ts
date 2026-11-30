@@ -8,7 +8,7 @@
 import { Dispatch } from '@reduxjs/toolkit';
 import { GenericAutomata, TAutomataStateContext } from '@yantrix/automata';
 import { uniqId } from '@yantrix/utils';
-import { TActionGenerator, TAutomataId, TReduxConnectedAutomata } from './types.js';
+import { TActionGenerator, TAutomataId, TReduxConnectedAutomata, TRegisteredAutomata } from './types.js';
 
 export { createMiddleware } from './middleware/middleware.js';
 export * from './slice/slice.js';
@@ -30,7 +30,7 @@ function dispatchToRedux(props: {
 }
 
 export function connectReduxAutomata(props: {
-	automata: GenericAutomata;
+	automata: TRegisteredAutomata;
 	reduxDispatch: Dispatch;
 	reduxActionGenerator: TActionGenerator;
 }) {

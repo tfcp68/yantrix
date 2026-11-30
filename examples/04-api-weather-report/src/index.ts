@@ -54,7 +54,7 @@ function getStateName(id: number | null): string {
 	);
 }
 
-function render(automata: WeatherReportAutomata): void {
+function render(automata: WeatherReportAutomata<WeatherEvents, TWeatherMeta>): void {
 	const stateName = getStateName(automata.state);
 	const ctx: any = (typeof automata.getContext === 'function') ? automata.getContext() : {};
 
@@ -106,7 +106,7 @@ function render(automata: WeatherReportAutomata): void {
  */
 function bindUiRenderer(
 	bus: IAutomataEventBus<WeatherEvents, TWeatherMeta>,
-	automata: WeatherReportAutomata,
+	automata: WeatherReportAutomata<WeatherEvents, TWeatherMeta>,
 ): () => void {
 	const renderOn = [
 		WeatherEvents.WEATHER_RESOLVED,
@@ -255,29 +255,29 @@ function createDomSource(): IDataSource<WeatherEvents, TWeatherMeta, TDomPacket>
  * Configure adapter: Event -> Action subscriptions and State -> Event emitters
  */
 function buildAdapter() {
-	const adapter = new AutomataEventAdapter();
+	const adapter = new AutomataEventAdapter<WeatherEvents, TWeatherMeta>();
 
-	adapter.addEventListener(WeatherEvents.UI_INPUT_CHANGED, ({ meta }: TAutomataEventMetaType<WeatherEvents>) => ({
+	adapter.addEventListener(WeatherEvents.UI_INPUT_CHANGED, ({ meta }) => ({
 		action: actionsDictionary.UpdateInput,
 		payload: { coords: meta?.coords ?? null },
 	}));
 
-	adapter.addEventListener(WeatherEvents.UI_SELECT_CITY, ({ meta }: TAutomataEventMetaType<WeatherEvents>) => ({
+	adapter.addEventListener(WeatherEvents.UI_SELECT_CITY, ({ meta }) => ({
 		action: actionsDictionary.UpdateSelect,
 		payload: { city: meta?.city ?? null, coords: meta?.coords ?? null },
 	}));
 
-	adapter.addEventListener(WeatherEvents.UI_SUBMIT, ({ meta }: TAutomataEventMetaType<WeatherEvents>) => ({
+	adapter.addEventListener(WeatherEvents.UI_SUBMIT, ({ meta }) => ({
 		action: actionsDictionary.Submit,
 		payload: { coords: meta?.coords, city: meta?.city ?? null },
 	}));
 
-	adapter.addEventListener(WeatherEvents.WEATHER_RESOLVED, ({ meta }: TAutomataEventMetaType<WeatherEvents>) => ({
+	adapter.addEventListener(WeatherEvents.WEATHER_RESOLVED, ({ meta }) => ({
 		action: actionsDictionary.Resolve,
 		payload: { data: meta?.data },
 	}));
 
-	adapter.addEventListener(WeatherEvents.WEATHER_REJECTED, ({ meta }: TAutomataEventMetaType<WeatherEvents>) => ({
+	adapter.addEventListener(WeatherEvents.WEATHER_REJECTED, ({ meta }) => ({
 		action: actionsDictionary.Reject,
 		payload: { error: meta?.error },
 	}));
@@ -400,10 +400,9 @@ export function startWeatherCoreLoop(): void {
 	const loop = new TimedCoreLoop<WeatherEvents, TWeatherMeta>();
 	const bus = loop.getBus();
 
-	const automata = new WeatherReportAutomata();
-	const adapter = buildAdapter();
+	const automata = new WeatherReportAutomata(buildAdapter());
 
-	loop.registerAutomata(automata, adapter);
+	loop.registerAutomata(automata);
 
 	// HTTP I/O — both halves register directly; follow-up events flow through the loop.
 	const [httpSource, httpDestination] = createWeatherHttpAdapter();

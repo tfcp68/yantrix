@@ -30,6 +30,7 @@ import {
 import { ByPassAction } from '../../constants.js';
 import { ICodegen, TConstants, TExpressionRecord, TGetCodeOptionsMap, TModuleParams, TStateDiagramMatrixIncludeNotes } from '../../types/common.js';
 import { eta, etaViewsPath } from '../eta.js';
+import { assertListenerFields } from '../eventFields.js';
 import { fillDictionaries, getStatesByPass, resolveEventBusOrder } from '../shared.js';
 import { getActionToStateFromStateModel } from '../transitions.js';
 import { ModuleNames } from './index.js';
@@ -477,6 +478,7 @@ export class PythonCodegen implements ICodegen<typeof ModuleNames.Python> {
 	}
 
 	private buildTemplateModel(className: string, eventBusOrder?: TEventBusOrder) {
+		assertListenerFields(this.diagram);
 		this._usedFunctions = new Set<string>();
 		const expressions = setupPythonExpressions(this.constants, this._usedFunctions);
 		const pyFuncCall = makePyFuncCall(this._usedFunctions);

@@ -22,8 +22,11 @@ export type TActionGenerator = (
 
 export type TAutomataId = string;
 
+// The registry holds machines with different event contracts, including machines without events.
+export type TRegisteredAutomata = GenericAutomata<any, any> | GenericAutomata<never>;
+
 export type TConnectedAutomataOptions = {
-	basicAutomata: GenericAutomata;
+	basicAutomata: TRegisteredAutomata;
 	reduxDispatch: Dispatch;
 	reduxActionGenerator: TActionGenerator;
 	dispatch: typeof GenericAutomata.prototype.dispatch;
@@ -36,7 +39,7 @@ export type TReduxConnectedAutomata =
 export type TProjectionInput<Context> = TAutomataContext<Context> & Omit<NonNullable<Context>, 'state' | 'context'>;
 
 export type TCreateFSMSliceOptions<
-	Automata extends TAutomata,
+	Automata extends TSliceAutomata,
 	StateType,
 	ContextType = TProjectionInput<ReturnType<Automata['getContext']>['context']>,
 >
@@ -67,3 +70,5 @@ export type TAutomata = IAutomata<
 	Record<TAutomataBaseActionType, any>,
 	Record<TAutomataBaseEventType, any>
 >;
+
+export type TSliceAutomata = Pick<TAutomata, 'correlationId' | 'dispatch' | 'getContext'>;

@@ -180,7 +180,7 @@ export class AutomataSlice<
 	}
 
 	/** Queues an `Event` for consumption by a custom `Slice` driver. */
-	public dispatchEvent(event: TAutomataEventMetaType<EventType, EventMetaType>): this {
+	public dispatchEvent<Key extends EventType>(event: TAutomataEventMetaType<Key, EventMetaType>): this {
 		if (!this.validateEvent(event.event)) throw new TypeError('Invalid Event passed to Slice');
 		this.#eventStack.push(event);
 		return this;

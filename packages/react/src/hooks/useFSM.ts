@@ -17,10 +17,13 @@ import { useFSMRegistration } from './useFSMRegistration';
  * Subscribes a React component to a Yantrix FSM instance.
  * Re-renders when state or context changes. Cleans up on unmount.
  */
-export const useFSM = <TContext = TExtractAutomataContext<TAutomata>>(
-	instance: TUseFSMInput,
+export const useFSM = <
+	TContext = TExtractAutomataContext<TAutomata>,
+	Machine extends TUseFSMInput = TUseFSMInput,
+>(
+	instance: Machine,
 	options: TUseFSMRegistrationOptions = {},
-): TUseFsmReturn<TContext> => {
+): TUseFsmReturn<TContext, Machine> => {
 	const store = useFSMRegistration(instance, options.name);
 	const staticMethods = setInitialStaticMethods(instance);
 

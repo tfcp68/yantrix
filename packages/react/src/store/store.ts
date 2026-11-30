@@ -3,7 +3,6 @@ import { isNullish, readVersion } from '../helpers';
 import {
 	IContextFSM,
 	IYantrixBoundStore,
-	TAutomata,
 	TAutomataList,
 	TListenerCallback,
 	TRef,
@@ -13,12 +12,12 @@ import {
 export const automatasList: TAutomataList = Object.create(null);
 
 // Subscriptions belong to the instance even if its public route changes.
-const instances = new Map<string, TAutomata>();
-const routes = new WeakMap<TAutomata, string>();
-const restoreDispatch = new WeakMap<TAutomata, () => void>();
+const instances = new Map<string, TUseFSMInput>();
+const routes = new WeakMap<TUseFSMInput, string>();
+const restoreDispatch = new WeakMap<TUseFSMInput, () => void>();
 const stores = new Map<string, IYantrixBoundStore>();
 
-export function getRoute(inst: TAutomata, name?: string): string {
+export function getRoute(inst: TUseFSMInput, name?: string): string {
 	const registered = routes.get(inst);
 	if (registered !== undefined) return registered;
 	if (!name || automatasList[name] || instances.has(name)) return inst.correlationId;
@@ -116,10 +115,10 @@ export const fsm_context: IContextFSM = {
 	},
 };
 
-export function getSnapshotWithSelector<Selection, Statics>(
-	store: Pick<IYantrixBoundStore, 'getSnapshot'>,
+export function getSnapshotWithSelector<Selection, Statics, Snapshot extends TUseFSMInput = TUseFSMInput>(
+	store: Pick<IYantrixBoundStore<Snapshot>, 'getSnapshot'>,
 	staticsRef: TRef<Statics>,
-	selector: (inst: TAutomata, statics: Statics) => Selection,
+	selector: (inst: Snapshot, statics: Statics) => Selection,
 	versionRef: TRef<number>,
 	selectionRef: TRef<Selection | null>,
 	isEqual?: (a: Selection, b: Selection) => boolean,

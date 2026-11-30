@@ -195,11 +195,9 @@ export type TSubscriptionCancelFunction = () => void;
  *
  * @template T - The type to transform.
  */
-export type TDefinedValues<T> = T extends object
-	? {
-			[P in keyof T]: NonNullable<T[P]>;
-		}
-	: NonNullable<T>;
+export type TDefinedValues<T> = T extends number | string | boolean | bigint | symbol
+	? T
+	: T extends object ? { [P in keyof T]: NonNullable<T[P]> } : NonNullable<T>;
 
 /**
  * Represents a validator function of the automata.
