@@ -3,7 +3,11 @@ import {
 	NamedDataSource,
 } from '@yantrix/core';
 
-import { eventDictionary } from '../generated/InfiniteConstellations';
+import {
+	eventDictionary,
+	TInfiniteConstellationsEvent,
+	TInfiniteConstellationsEventMeta,
+} from '../generated/InfiniteConstellations';
 
 type TGameCommand =
 	| { kind: 'place'; x: number; y: number }
@@ -11,8 +15,8 @@ type TGameCommand =
 	| { kind: 'reset' };
 
 const GameCommandSourceBase = createDataSourceAdapter<
-	number,
-	Record<number, unknown>,
+	TInfiniteConstellationsEvent,
+	TInfiniteConstellationsEventMeta,
 	TGameCommand
 >()(NamedDataSource<TGameCommand>);
 

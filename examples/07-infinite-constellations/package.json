@@ -20,6 +20,7 @@
 	},
 	"devDependencies": {
 		"@yantrix/core": "workspace:^",
+		"@yantrix/storage": "workspace:^",
 		"typescript": "^5.9.2",
 		"vite": "^7.1.7",
 		"vitest": "^2.1.1"

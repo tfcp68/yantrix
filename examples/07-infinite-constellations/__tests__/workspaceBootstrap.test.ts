@@ -13,6 +13,7 @@ describe('example workspace bootstrap', () => {
 			path.join('/repo', 'packages/core/dist/index.js'),
 			path.join('/repo', 'packages/functions/dist/index.js'),
 			path.join('/repo', 'packages/mermaid-parser/dist/index.js'),
+			path.join('/repo', 'packages/storage/dist/index.js'),
 			path.join('/repo', 'packages/utils/dist/index.js'),
 			path.join('/repo', 'packages/yantrix-parser/dist/index.js'),
 		]);
@@ -23,7 +24,7 @@ describe('example workspace bootstrap', () => {
 
 		expect(ensureWorkspaceBuild({
 			workspaceRoot: '/repo',
-			exists: (entrypoint: string) => !entrypoint.includes('packages/core'),
+			exists: (entrypoint: string) => !entrypoint.includes('packages/storage'),
 			runBuild,
 		})).toBe(true);
 		expect(runBuild).toHaveBeenCalledOnce();

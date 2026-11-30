@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-	InMemoryStorageAdapter,
 	IStorageAdapter,
 	TVersionedStorageEnvelope,
 } from '@yantrix/core';
+import { InMemoryStorageAdapter } from '@yantrix/storage';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createGameApplication } from '../src/runtime/createGameApplication';
@@ -57,7 +57,7 @@ describe('infinite Constellations persistence', () => {
 		const broken: IStorageAdapter<TGameSnapshot> = {
 			id: 'broken',
 			load: async () => { throw new Error('unavailable'); },
-			save: async () => {},
+			save: vi.fn(async () => {}),
 			clear: async () => {},
 		};
 		const onStorageError = vi.fn();
@@ -69,6 +69,7 @@ describe('infinite Constellations persistence', () => {
 		await app.flushCommands();
 		expect(app.store.get().board['2:3']).toBe('aurora');
 		await app.dispose();
+		expect(broken.save).not.toHaveBeenCalled();
 	});
 
 	it('reports save failures without rolling back a committed move', async () => {

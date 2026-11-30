@@ -1,4 +1,5 @@
-import { InMemoryStorageAdapter, TVersionedStorageEnvelope } from '@yantrix/core';
+import { TVersionedStorageEnvelope } from '@yantrix/core';
+import { InMemoryStorageAdapter } from '@yantrix/storage';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createGameApplication } from '../src/runtime/createGameApplication';

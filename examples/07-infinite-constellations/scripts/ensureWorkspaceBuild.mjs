@@ -11,6 +11,7 @@ const REQUIRED_WORKSPACE_PACKAGES = [
 	'core',
 	'functions',
 	'mermaid-parser',
+	'storage',
 	'utils',
 	'yantrix-parser',
 ];
@@ -51,6 +52,7 @@ if (executedDirectly) {
 				'build',
 				'--filter=@yantrix/cli',
 				'--filter=@yantrix/core',
+				'--filter=@yantrix/storage',
 				'--output-logs=errors-only',
 			], { cwd: workspaceRoot, stdio: 'inherit' }).status ?? 1,
 		});

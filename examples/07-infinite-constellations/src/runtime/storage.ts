@@ -1,11 +1,9 @@
 import {
-	IKeyValueStorage,
-	InMemoryStorageAdapter,
 	IStorageAdapter,
-	LocalStorageAdapter,
 	TVersionedStorageEnvelope,
 	VersionedStorageAdapter,
 } from '@yantrix/core';
+import { IKeyValueStorage, InMemoryStorageAdapter, LocalStorageAdapter } from '@yantrix/storage';
 
 import {
 	migrateSnapshotV1,

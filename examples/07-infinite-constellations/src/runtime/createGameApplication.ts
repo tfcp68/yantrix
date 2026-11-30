@@ -23,14 +23,16 @@ import { createGameModelTransformers } from '../domain/modelTransformers';
 import {
 	createInfiniteConstellationsSlice,
 	eventDictionary,
+	TInfiniteConstellationsEvent as TGameEvent,
+	TInfiniteConstellationsEventMeta as TGameEventMeta,
 } from '../generated/InfiniteConstellations';
 import { GameCommandSource } from './GameCommandSource';
 
 type TRenderPacket = { model: TGameModel };
 
 const GameRenderDestination = createDataDestinationAdapter<
-	number,
-	Record<number, unknown>,
+	TGameEvent,
+	TGameEventMeta,
 	TGameModel,
 	TRenderPacket,
 	void
@@ -46,7 +48,7 @@ export type TCreateGameApplicationOptions = {
 
 export type TGameApplication = {
 	store: ModelStore<TGameModel>;
-	loop: CoreLoop<number, Record<number, unknown>, TGameModel>;
+	loop: CoreLoop<TGameEvent, TGameEventMeta, TGameModel>;
 	commands: GameCommandSource;
 	persistence: StorageSyncLoop<TGameModel>;
 	hydration: TModelHydrationResult<TGameModel>;
@@ -66,20 +68,20 @@ export async function createGameApplication({
 		select: toGameSnapshot,
 		hydrate: hydrateGameSnapshot,
 	};
-	const hydration = await hydrateModel(createInitialGameModel(), [binding]);
-	for (const failure of hydration.failures) onStorageError?.(failure);
+	const hydration = await hydrateModel(createInitialGameModel(), [binding], { onError: onStorageError });
 
 	const store = new ModelStore(hydration.model, {
 		development: developmentChecks
 			? { freeze: true, validateSerializable: true }
 			: undefined,
 	});
-	const scheduler = new EffectScheduler<TGameModel, number, Record<number, unknown>>({ store });
-	const loop = new CoreLoop<number, Record<number, unknown>, TGameModel>({ effectScheduler: scheduler });
-	const slice = createInfiniteConstellationsSlice<TGameModel>(createGameModelTransformers());
+	const scheduler = new EffectScheduler<TGameModel, TGameEvent, TGameEventMeta>({ store });
+	const loop = new CoreLoop<TGameEvent, TGameEventMeta, TGameModel>({ effectScheduler: scheduler });
+	const slice = createInfiniteConstellationsSlice<TGameModel, TGameEventMeta>(createGameModelTransformers());
 	const commands = new GameCommandSource();
 	const persistence = new StorageSyncLoop({
 		store,
+		session: hydration.session,
 		bindings: [binding],
 		debounceMs: persistenceDebounceMs,
 		onError: onStorageError,

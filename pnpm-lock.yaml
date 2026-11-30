@@ -425,6 +425,9 @@ importers:
       '@yantrix/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@yantrix/storage':
+        specifier: workspace:^
+        version: link:../../packages/storage
       typescript:
         specifier: ^5.9.2
         version: 5.9.2
