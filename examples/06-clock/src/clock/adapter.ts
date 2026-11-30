@@ -1,12 +1,12 @@
-import { AutomataEventAdapter, TAutomataEventMetaType } from '@yantrix/core';
-import { ClockEvents } from '../events/clockEvents';
+import { AutomataEventAdapter } from '@yantrix/core';
+import { ClockEvents, TClockMeta } from '../events/clockEvents';
 import { actionsDictionary, statesDictionary } from '../generated/ClockAutomata';
 
-export function buildAdapter(): AutomataEventAdapter {
-	const adapter = new AutomataEventAdapter();
+export function buildAdapter() {
+	const adapter = new AutomataEventAdapter<ClockEvents, TClockMeta>();
 
 	// UI -> Actions
-	adapter.addEventListener(ClockEvents.UI_UPDATE_INTERVALS, ({ meta }: TAutomataEventMetaType<ClockEvents>) => ({
+	adapter.addEventListener(ClockEvents.UI_UPDATE_INTERVALS, ({ meta }) => ({
 		action: actionsDictionary.UpdateInput,
 		payload: { startTs: meta?.startTs ?? null },
 	}));

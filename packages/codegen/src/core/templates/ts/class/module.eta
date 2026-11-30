@@ -1,17 +1,27 @@
-export class <%~ it.className %> extends GenericAutomata {
-  static id = '<%~ it.className %>_<%~ Date.now() %>';
+<% const diagramHasEvents = it.eventMetaContracts.length > 0; %>
+<% if (diagramHasEvents) { %>export class <%~ it.className %><Inputs extends Record<TInputEvent, unknown> = TInputMeta<null>> extends GenericAutomata<T<%~ it.className %>Event, TMachineMeta<Inputs>> {
+<% } else { %>export class <%~ it.className %><
+  EventType extends number = never,
+  EventMetaType extends Record<EventType, unknown> = Record<EventType, unknown>,
+> extends GenericAutomata<EventType, EventMetaType> {
+<% } %>  static id = '<%~ it.className %>_<%~ Date.now() %>';
   static actions = actionsMap;
   static states = statesMap;
 <%~ include('static', it) %>
 
-  constructor() {
-    super(create<%~ it.className %>EventAdapter());
+<% if (diagramHasEvents) { %>  constructor() {
+    super(create<%~ it.className %>EventAdapter<Inputs>());
+<% } else { %>  constructor(adapter?: NonNullable<GenericAutomata<EventType, EventMetaType>['eventAdapter']>) {
+    const selected = adapter ?? new AutomataEventAdapter<EventType, EventMetaType>().setEventValidator(isDeclaredEvent);
+    super(selected);
+<% } %>
     this.init({
       state: <%~ it.initialStateValue %>,
       context: <%~ (it.initialContext === undefined ? 'null' : JSON.stringify(it.initialContext ?? null)) %>,
       rootReducer: <%~ include('../../js/class/reducer/module', it) %>,
       stateValidator: (s: TAutomataBaseStateType): s is TStateId => Object.values(statesDictionary).includes(s as TStateId),
       actionValidator: (a: TAutomataBaseActionType): a is TActionId => Object.values(actionsDictionary).includes(a as TActionId),
+      eventValidator: <% if (diagramHasEvents) { %>isDeclaredEvent<% } else { %>(event): event is TDefinedValues<EventType> => this.eventAdapter?.validateEvent(event) ?? false<% } %>,
       functionRegistry: functionDictionary,
     });
     const initState = this.state;

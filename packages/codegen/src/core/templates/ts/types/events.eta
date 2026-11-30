@@ -1,0 +1,29 @@
+<%
+const inputs = it.eventMetaContracts.filter(contract => contract.shapes.length === 0);
+const outputs = it.eventMetaContracts.filter(contract => contract.shapes.length > 0);
+%>
+export type T<%~ it.className %>Event = (typeof eventDictionary)[keyof typeof eventDictionary];
+
+const declaredEventIds = new Set<number>(Object.values(eventDictionary));
+function isDeclaredEvent(value: unknown): value is T<%~ it.className %>Event {
+  return typeof value === 'number' && declaredEventIds.has(value);
+}
+
+type TInputEvent = <%~ inputs.map(({ name }) => 'typeof eventDictionary[' + JSON.stringify(name) + ']').join(' | ') || 'never' %>;
+type TInputMeta<_Empty> =
+<% if (inputs.length === 0) { %>  Record<never, never><% } %>
+<% for (const { name, readsMeta } of inputs) { %>
+  & Record<typeof eventDictionary[<%~ JSON.stringify(name) %>], <%~ readsMeta ? 'object' : '_Empty' %>>
+<% } %>;
+
+type TProducedMeta =
+<% if (outputs.length === 0) { %>  Record<never, never><% } %>
+<% for (const { name, shapes } of outputs) { %>
+  & Record<typeof eventDictionary[<%~ JSON.stringify(name) %>],
+<% for (const keys of shapes) { %>
+    | <%~ keys.length === 0 ? 'Record<string, never>' : '{ ' + keys.map(key => JSON.stringify(key) + ': unknown').join('; ') + ' }' %>
+<% } %>  >
+<% } %>;
+
+export type T<%~ it.className %>EventMeta = TProducedMeta & TInputMeta<unknown>;
+type TMachineMeta<Inputs extends Record<TInputEvent, unknown>> = TProducedMeta & Pick<Inputs, TInputEvent>;

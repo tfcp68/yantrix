@@ -58,6 +58,10 @@ Regenerating a 0.5.x diagram changes how `[*]` transitions work. `States` withou
 global `Actions`, and a local transition replaces a global one for the same `Action` instead of producing an
 unresolvable `Fork`.
 
+A generated TypeScript `FSM` with no declared `Events` has the `Event` type `never` by default.
+To supply a handwritten `Event Adapter`, pass it to the constructor, for example `new ClockAutomata(adapter)`, then call
+`loop.registerAutomata(machine)`. TypeScript infers the `Event` IDs and `Event Meta` from that adapter.
+
 Install `@yantrix/providers` and import `IntervalTimerDataSource` and `createHTTPRequestAdapter` from it. In 0.5.5 both were available from `@yantrix/automata` and `@yantrix/core`.
 
 ```sh

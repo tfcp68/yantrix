@@ -168,28 +168,34 @@ describe('automata Events', () => {
 	describe('per-instance event adapter factory', async () => {
 		const factoryName = 'createEventFactoryAutomataEventAdapter';
 
-		it('typescript exports the factory and the class constructs from it', async () => {
-			const code = await generateAutomata({ input: templates.basicEvents, automataName: 'EventFactoryAutomata', lang: ModuleNames.TypeScript });
-			expect(code).toContain(`export function ${factoryName}(`);
-			expect(code).toContain(`super(${factoryName}())`);
-			expect(code).not.toContain('export const eventAdapter');
-		});
-
 		it('pure-javascript exports the factory and the functional factory constructs from it', async () => {
 			const code = await generateAutomata({ input: templates.basicEvents, automataName: 'EventFactoryAutomata', lang: ModuleNames.PureJavaScript });
 			expect(code).toContain(`export function ${factoryName}(`);
 			expect(code).toContain(`const eventAdapter = ${factoryName}();`);
 		});
 
-		it('class instances each get their own adapter (no shared singleton)', async () => {
-			await generateAndSave({ input: templates.basicEvents, automataName: 'EventFactoryAutomata', lang: ModuleNames.JavaScript }, `event_factory_class`);
-			const mod = await import(getGeneratedFixturePath('event_factory_class_generated.js'));
-			expect(typeof mod[factoryName]).toBe('function');
-			const a = new mod.EventFactoryAutomata();
-			const b = new mod.EventFactoryAutomata();
-			expect(a.eventAdapter).toBeTruthy();
-			expect(b.eventAdapter).toBeTruthy();
-			expect(a.eventAdapter).not.toBe(b.eventAdapter);
+		it.each([
+			[ModuleNames.TypeScript, 'ts'],
+			[ModuleNames.JavaScript, 'js'],
+		] as const)('exports independent factory and instance adapters with diagram routes for %s', async (lang, extension) => {
+			const fixture = `event_factory_class_${extension}`;
+			await generateAndSave({ input: templates.basicEvents, automataName: 'EventFactoryAutomata', lang }, fixture);
+			const mod = await import(getGeneratedFixturePath(`${fixture}_generated.${extension}`));
+			expect(mod).not.toHaveProperty('eventAdapter');
+			const fromFactory = mod[factoryName]();
+			const first = new mod.EventFactoryAutomata().getEventAdapter();
+			const second = new mod.EventFactoryAutomata().getEventAdapter();
+			const adapters = new Set([fromFactory, first, second]);
+			expect(adapters.size).toBe(3);
+
+			for (const adapter of adapters) {
+				expect(adapter.getObservedEvents()).toEqual([mod.eventDictionary.someEvent]);
+				expect(adapter.getObservedStates()).toEqual([mod.statesDictionary.INIT]);
+			}
+			first.removeAllListeners();
+			expect(first.getObservedEvents()).toEqual([]);
+			expect(second.getObservedEvents()).toEqual([mod.eventDictionary.someEvent]);
+			expect(fromFactory.getObservedEvents()).toEqual([mod.eventDictionary.someEvent]);
 		});
 
 		it('functional instances each get their own adapter (no shared singleton)', async () => {
@@ -207,13 +213,6 @@ describe('automata Events', () => {
 			await generateAndSave({ input: templates.basicEvents, automataName: 'EventFactoryAutomata', lang: ModuleNames.PureTypeScript }, `event_factory_pts`);
 			const dts = fs.readFileSync(getGeneratedFixturePath('event_factory_pts_generated.d.ts'), 'utf8');
 			expect(dts).toContain(`export declare function ${factoryName}(): TEventAdapter;`);
-		});
-
-		it('factory adapter is pre-loaded with diagram events', async () => {
-			await generateAndSave({ input: templates.basicEvents, automataName: 'EventFactoryAutomata', lang: ModuleNames.JavaScript }, `event_factory_class`);
-			const mod = await import(getGeneratedFixturePath('event_factory_class_generated.js'));
-			const adapter = mod[factoryName]();
-			expect(adapter.getObservedEvents()).toStrictEqual([mod.eventDictionary.someEvent]);
 		});
 	});
 

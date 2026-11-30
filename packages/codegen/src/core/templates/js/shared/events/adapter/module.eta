@@ -1,6 +1,7 @@
-export function create<%~ it.className %>EventAdapter() {
-const eventAdapter = new AutomataEventAdapter();
-<%~ include('emit/module', { emitters: it.events.eventAdapter.emitters }) %>
-<%~ include('listen/module', { listeners: it.events.eventAdapter.listeners }) %>
+export function create<%~ it.className %>EventAdapter<% if (it.hasTypes) { %><Inputs extends Record<TInputEvent, unknown> = TInputMeta<null>><% } %>() {
+const eventAdapter = new AutomataEventAdapter<% if (it.hasTypes) { %><T<%~ it.className %>Event, TMachineMeta<Inputs>><% } %>();
+<% if (it.hasTypes) { %>eventAdapter.setEventValidator(isDeclaredEvent);
+<% } %><%~ include('emit/module', { emitters: it.events.eventAdapter.emitters }) %>
+<%~ include('listen/module', { listeners: it.events.eventAdapter.listeners, hasTypes: it.hasTypes }) %>
 return eventAdapter;
 }

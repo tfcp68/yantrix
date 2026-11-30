@@ -1,5 +1,5 @@
 import { IAutomataEventBus } from '@yantrix/core';
-import { ClockEvents } from '../../events/clockEvents';
+import { ClockEvents, TClockMeta } from '../../events/clockEvents';
 import ClockAutomata, { statesDictionary } from '../../generated/ClockAutomata';
 import { $, toDigitalTime } from '../utils';
 
@@ -10,8 +10,8 @@ function stateNameFromId(id: number | null): string {
 }
 
 export function bindUiRenderer(
-	bus: IAutomataEventBus<ClockEvents, any>,
-	automata: ClockAutomata,
+	bus: IAutomataEventBus<ClockEvents, TClockMeta>,
+	automata: ClockAutomata<ClockEvents, TClockMeta>,
 ): () => void {
 	const handler = () => {
 		const stateLabel = $('stateLabel');
