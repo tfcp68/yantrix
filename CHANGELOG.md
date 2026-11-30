@@ -54,6 +54,10 @@
 
 ### Breaking changes in 0.6.0
 
+Regenerating a 0.5.x diagram changes how `[*]` transitions work. `States` without outgoing transitions now accept
+global `Actions`, and a local transition replaces a global one for the same `Action` instead of producing an
+unresolvable `Fork`.
+
 Install `@yantrix/providers` and import `IntervalTimerDataSource` and `createHTTPRequestAdapter` from it. In 0.5.5 both were available from `@yantrix/automata` and `@yantrix/core`.
 
 ```sh
