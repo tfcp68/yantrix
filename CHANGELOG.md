@@ -54,6 +54,8 @@
 
 ### Breaking changes in 0.6.0
 
+`setAttr` and `unsetAttr` return a copy and leave their input unchanged. `unsetAttr` returns the updated object instead of `true`.
+
 Regenerating a 0.5.x diagram changes how `[*]` transitions work. `States` without outgoing transitions now accept
 global `Actions`, and a local transition replaces a global one for the same `Action` instead of producing an
 unresolvable `Fork`.
