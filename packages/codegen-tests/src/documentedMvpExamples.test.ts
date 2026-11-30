@@ -196,3 +196,61 @@ it('runs the migration guide against a generated Cart', async () => {
 	expect(modelStore.get()).toBe(afterAdd);
 	coreLoop.stop();
 }, 30000);
+
+function runLibraryGuide() {
+	return runGuide('examples/1100_library_checkout.md', ['Catalog', 'LoanDesk'], ['createLibrary']);
+}
+
+it('commits the stock change and the approved loan together', async () => {
+	const { createLibrary } = await runLibraryGuide();
+	const { modelStore, coreLoop, catalog, restock, requestCheckout } = createLibrary();
+	restock(1);
+	await coreLoop.whenIdle();
+	const committed = vi.fn();
+	modelStore.subscribe(committed);
+
+	requestCheckout('A');
+	await coreLoop.whenIdle();
+	expect(committed).toHaveBeenCalledOnce();
+	expect(modelStore.get()).toEqual({ available: 0, loans: { A: { memberId: 'A' } } });
+	expect(catalog.getContext().context.available).toBe(0);
+	coreLoop.stop();
+}, 30000);
+
+it('rejects an unavailable checkout without committing', async () => {
+	const { createLibrary } = await runLibraryGuide();
+	const { statesDictionary } = await import(path.join(directory, 'generated', 'LoanDesk.js'));
+	const { modelStore, coreLoop, loanDesk, requestCheckout } = createLibrary();
+	const initial = modelStore.get();
+	const committed = vi.fn();
+	modelStore.subscribe(committed);
+
+	requestCheckout('B');
+	await coreLoop.whenIdle();
+	expect(modelStore.get()).toBe(initial);
+	expect(committed).not.toHaveBeenCalled();
+	expect(loanDesk.getContext()).toMatchObject({ state: statesDictionary.Rejected, context: { memberId: 'B' } });
+	coreLoop.stop();
+}, 30000);
+
+it.each([
+	['fifo', 'A'],
+	['lifo', 'A'],
+])('lends the last copy once when two requests are buffered in %s order', async (order, winner) => {
+	const { createLibrary } = await runLibraryGuide();
+	const { modelStore, coreLoop, catalog, restock, requestCheckout } = createLibrary(order);
+	restock(1);
+	await coreLoop.whenIdle();
+	const committed = vi.fn();
+	modelStore.subscribe(committed);
+
+	coreLoop.getBus().pause();
+	requestCheckout('A');
+	requestCheckout('B');
+	coreLoop.getBus().resume();
+	await coreLoop.whenIdle();
+	expect(modelStore.get()).toEqual({ available: 0, loans: { [winner]: { memberId: winner } } });
+	expect(catalog.getContext().context.available).toBe(0);
+	expect(committed).toHaveBeenCalledOnce();
+	coreLoop.stop();
+}, 30000);
