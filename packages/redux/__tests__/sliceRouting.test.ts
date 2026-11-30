@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { createFSMSlice } from '../src';
 import TrafficLight from './generated/TrafficLightAutomata_generated';
 
-const createLight = (name?: string, Fsm = TrafficLight) =>
+type TLightConstructor = (new () => TrafficLight) & Pick<typeof TrafficLight, 'actions' | 'getAction' | 'id'>;
+
+const createLight = (name?: string, Fsm: TLightConstructor = TrafficLight) =>
 	createFSMSlice<keyof typeof TrafficLight.actions, object>({ Fsm, name });
 
 describe('slice routing names', () => {

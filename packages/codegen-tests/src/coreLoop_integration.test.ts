@@ -5,6 +5,7 @@ import {
 	AutomataEventAdapter,
 	createDataDestinationAdapter,
 	createDataSourceAdapter,
+	GenericAutomata,
 	IAutomataEventBus,
 	IDataDestination,
 	IDataSource,
@@ -176,26 +177,13 @@ describe('coreLoop with generated WeatherReportAutomata', async () => {
 		getGeneratedFixturePath('WeatherReportAutomata_generated.ts')
 	);
 	let loop: TimedCoreLoop<TestEvents, TTestMeta>;
-	let automata: typeof WeatherReportAutomata;
+	let automata: GenericAutomata<TestEvents, TTestMeta>;
 	let bus: IAutomataEventBus<TestEvents, TTestMeta>;
-	let adapter: AutomataEventAdapter;
 
-	let handleTransitionSpy: ReturnType<typeof vi.spyOn>;
+	let handleTransitionSpy: MockInstance<AutomataEventAdapter<TestEvents, TTestMeta>['handleTransition']>;
 
-	/**
-	 * Configures an AutomataEventAdapter using the given automata instance.
-	 *
-	 * Adds:
-	 * - Event -> Action listeners (UI_* and WEATHER_* events to respective actions)
-	 * - State -> Event emitters (Pending -> FETCH_WEATHER, and UI_RENDER for main states)
-	 *
-	 * @param automata - WeatherReportAutomata whose adapter will be configured
-	 * @returns The configured AutomataEventAdapter instance
-	 */
-	function buildAdapterFromAutomata(
-		automata: typeof WeatherReportAutomata,
-	): AutomataEventAdapter {
-		const adapter = automata.getEventAdapter() as AutomataEventAdapter;
+	function createWeatherAdapter() {
+		const adapter = new AutomataEventAdapter<TestEvents, TTestMeta>();
 
 		// Event -> Action
 		adapter.addEventListener(TestEvents.UI_SELECT_CITY, ({ meta }) => ({
@@ -232,17 +220,17 @@ describe('coreLoop with generated WeatherReportAutomata', async () => {
 		return adapter;
 	}
 
-	beforeEach(async () => {
+	beforeEach(() => {
 		loop = new TimedCoreLoop<TestEvents, TTestMeta>();
 		bus = loop.getBus();
-		automata = new WeatherReportAutomata();
-
-		adapter = buildAdapterFromAutomata(automata);
+		const adapter = createWeatherAdapter();
+		automata = new WeatherReportAutomata(adapter);
+		expect(automata.getEventAdapter()).toBe(adapter);
 
 		// Spy to verify CoreLoop actually calls adapter
-		handleTransitionSpy = vi.spyOn(adapter, 'handleTransition') as MockInstance;
+		handleTransitionSpy = vi.spyOn(adapter, 'handleTransition');
 
-		loop.registerAutomata(automata, adapter);
+		loop.registerAutomata(automata);
 	});
 
 	/**
@@ -453,7 +441,7 @@ describe('coreLoop with generated WeatherReportAutomata', async () => {
 
 	it('throws on duplicate registration (automata/source/destination)', () => {
 		// Same instance re-registered collides on its correlationId
-		expect(() => loop.registerAutomata(automata, adapter)).toThrow();
+		expect(() => loop.registerAutomata(automata)).toThrow();
 
 		const src = createMockSource([]);
 		loop.start();

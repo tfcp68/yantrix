@@ -33,6 +33,19 @@ $ npx nypm install @yantrix/automata
 
 > We suggest using `pnpm`
 
+The package declarations require TypeScript >= 5.4.
+
+### Package ownership
+
+`@yantrix/automata` owns the shared contracts, agnostic classes, and extension factories for `Sources`, `Destinations`, and `Storage`. Each implementation package owns its connector-specific options and protocols. The public mixins are available from the Automata index and their named module paths. `@yantrix/core` re-exports the agnostic API.
+
+Concrete implementations extend the agnostic classes through their factories. Import the interval timer and HTTP providers from `@yantrix/providers`. Import the in-memory, Web Storage, and IndexedDB connectors from `@yantrix/storage`. Both packages can be used independently.
+
+```typescript
+import type { IStorageAdapter } from '@yantrix/automata/types';
+import { AbstractAgnosticDataSource, createDataSourceAdapter } from '@yantrix/automata/DataSource';
+```
+
 ### `Data Model` and `Effects`
 
 `ModelStore` owns the current `Data Model` snapshot. `EffectScheduler` collects
@@ -70,7 +83,7 @@ const effects = new EffectScheduler<IModel, AppEvent, IEventMeta>({
 
 effects.enqueue({ event: AppEvent.Increment, meta: { amount: 2 } });
 effects.flush();
-console.log(model.get().count); // 2
+console.info(model.get().count); // 2
 ```
 
 For application wiring, pass the `EffectScheduler` to `CoreLoop`. Built-in `FSMs`
@@ -99,6 +112,10 @@ the previous `Effect`. Return the same reference for a no-op so `ModelStore` can
 skip notifying its subscribers. If a pure `Effect` throws, `flush()` discards that
 batch and `ModelStore` retains its previous snapshot.
 
+For the exact lifecycle, `Effect` ordering, failure guarantees and the scope of
+`CoreLoop.whenIdle()`, see the
+[Core Runtime API](https://tfcp68.github.io/yantrix/integrations/180_core_runtime.html).
+
 With the built-in `AutomataSlice`, `registerSlice(slice)` connects the `Slice`'s
 `FSMs` and `Effect Matrix` to the `Main Loop`. Adding or removing an `FSM` on that
 `Slice` updates its `Event` subscriptions. `unregisterSlice(slice.id)` disconnects
@@ -106,6 +123,133 @@ the `Slice`'s current `FSMs` and removes its `Effect Matrix`. A custom `Slice`
 with mutable membership can implement `IAutomataSlice.onMachinesChanged` to
 notify the `Main Loop` of additions and removals. Without that hook the `Main Loop`
 wires the `FSMs` returned by `getMachines()` at registration.
+
+`Model Predicates` and `Model Transformers` can select one value from the `Data Model`. The following `Effect` checks the counter's limit before applying an increment.
+
+<!-- eslint ts/naming-convention: off -- Use the application's type names in this example. -->
+
+```typescript
+import type { TEffectMatrix } from '@yantrix/automata';
+import { createModelFunctions } from '@yantrix/automata';
+
+enum AppEvent {
+	Increment = 1,
+	Reset = 2,
+}
+
+type App = { counter: { value: number; limit: number } };
+type AppEventMeta = {
+	[AppEvent.Increment]: { amount: number };
+	[AppEvent.Reset]: { reason: string };
+};
+
+const fx = createModelFunctions<App, AppEvent, AppEventMeta>();
+const add = fx.forEvent<AppEvent.Increment>();
+
+const canIncrement = add.predicate(
+	model => model.counter,
+	(event, counter) => counter.value + (event.meta?.amount ?? 0) <= counter.limit,
+);
+const increment = add.transformer(
+	model => model.counter.value,
+	(model, value) => ({ ...model, counter: { ...model.counter, value } }),
+	(event, value) => value + (event.meta?.amount ?? 0),
+);
+const effects = {
+	[AppEvent.Increment]: [add.when(canIncrement, increment)],
+} satisfies TEffectMatrix<App, AppEvent, AppEventMeta>;
+```
+
+`forEvent<AppEvent.Increment>()` binds the key at compile time, so `add` receives `AppEventMeta[AppEvent.Increment] | null` as `Event Meta`. On `fx`, `Event Meta` is the union `AppEventMeta[AppEvent] | null`. The `Effect Matrix` key decides when the handler runs. Supply all three type arguments to `TEffectMatrix`. Omitting the `Event Meta` map supplies `any` as the contextual type for `event.meta`.
+
+An annotated result also gives the standalone helper its `Event` key and `Event Meta` map. The selector determines the selected type. If you annotate its parameter, use `TReadonlyModel<App>`. A mutable `App` parameter is too narrow when the `Data Model` contains arrays.
+
+```typescript
+import type { TModelPredicate, TReadonlyModel } from '@yantrix/automata';
+import { createModelPredicate } from '@yantrix/automata';
+
+const withinLimit: TModelPredicate<App, AppEvent.Increment, AppEventMeta> = createModelPredicate(
+	(model: TReadonlyModel<App>) => model.counter,
+	(event, counter) => counter.value + (event.meta?.amount ?? 0) <= counter.limit,
+);
+```
+
+`ModelStore` can also enable opt-in development diagnostics. Both checks are disabled by default.
+
+```typescript
+const model = new ModelStore(initialModel, {
+	development: {
+		freeze: true,
+		validateSerializable: true,
+	},
+});
+```
+
+### `Storage` and persistence
+
+`Storage` is separate from `ModelStore`: adapters load and save serializable
+snapshots, `hydrateModel()` builds the initial `Data Model`, and an independent
+`StorageSyncLoop` persists committed changes without blocking the `Main Loop`.
+
+Pass the session returned by `hydrateModel()` to the `Sync Loop`. If a `Storage` fails to load or hydrate, the loop reports the failure through `onError` and keeps saving to healthy connectors. Pass `session: null` for a write-only loop.
+
+Call `storageSync.hydrate()` to retry the loop’s registered bindings in its own session. It starts from the current `Data Model` and returns the hydrated model for the caller to commit.
+
+```typescript
+import {
+	hydrateModel,
+	ModelStore,
+	StorageSyncLoop,
+} from '@yantrix/automata';
+import { LocalStorageAdapter } from '@yantrix/storage';
+
+interface IModel {
+	counter: { count: number };
+	transientMessage: string | null;
+}
+
+const counterStorage = new LocalStorageAdapter<{ count: number }>({
+	id: 'counter',
+	key: 'yantrix:counter',
+});
+const storageBindings = [{
+	storage: counterStorage,
+	select: (model: Readonly<IModel>) => model.counter,
+	hydrate: (model: Readonly<IModel>, snapshot: { count: number }) => ({
+		...model,
+		counter: snapshot,
+	}),
+}];
+
+const hydration = await hydrateModel<IModel>(
+	{ counter: { count: 0 }, transientMessage: null },
+	storageBindings,
+);
+const model = new ModelStore(hydration.model);
+const storageSync = new StorageSyncLoop({
+	store: model,
+	session: hydration.session,
+	bindings: storageBindings,
+	debounceMs: 250,
+	onError: failure => console.error(failure),
+}).start();
+
+// Optional initial write stores defaults and migrated snapshots.
+storageSync.requestSync();
+await storageSync.whenIdle();
+```
+
+The `Sync Loop` compares projections with `Object.is`. Changing only `transientMessage` preserves the `counter` reference and skips the write.
+
+During continuous commits, `maxWaitMs` bounds how long the `Sync Loop` waits to start a save. With a positive `debounceMs`, the default is the greater of one second and `debounceMs`. If a save is already running, the next one starts when it finishes.
+
+`VersionedStorageAdapter` decorates any adapter with ordered schema migrations.
+
+[Connector options and write guarantees](https://www.npmjs.com/package/@yantrix/storage#connector-options-and-write-guarantees).
+
+Multiple bindings may project and hydrate independent subsets of one `Data Model`;
+loads happen concurrently and successful snapshots are composed in registration
+order.
 
 Then, see the docs:
 

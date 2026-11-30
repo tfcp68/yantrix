@@ -1,0 +1,65 @@
+<% if (it.hasTypes) { %>
+export type T<%~ it.className %>DataModel = Record<string, unknown>;
+
+export type T<%~ it.className %>EffectEvent =
+<% for (const effect of it.effects.declarations) { %>
+  | typeof eventDictionary["<%~ effect.identifier %>"]
+<% } %>;
+
+export type T<%~ it.className %>ModelTransformers<
+  ModelType extends object = T<%~ it.className %>DataModel,
+> = {
+<% for (const effect of it.effects.declarations) { %>
+  "<%~ effect.modelTransformerIdentifier %>": TEffectMatrixEntry<
+    ModelType,
+    typeof eventDictionary["<%~ effect.identifier %>"],
+    T<%~ it.className %>EventMeta
+  >;
+<% } %>
+};
+<% } %>
+
+export function create<%~ it.className %>EffectMatrix<% if (it.hasTypes) { %><
+  ModelType extends object = T<%~ it.className %>DataModel,
+><% } %>(
+  modelTransformers<% if (it.hasTypes) { %>: T<%~ it.className %>ModelTransformers<ModelType><% } %>,
+)<% if (it.hasTypes) { %>: TEffectMatrix<
+  ModelType,
+  T<%~ it.className %>EffectEvent,
+  T<%~ it.className %>EventMeta
+><% } %> {
+  if (modelTransformers == null || typeof modelTransformers !== 'object') {
+    throw new TypeError('Model Transformers must be provided as an object');
+  }
+<% for (const effect of it.effects.declarations) { %>
+  if (!Object.prototype.hasOwnProperty.call(modelTransformers, "<%~ effect.modelTransformerIdentifier %>") ||
+      typeof modelTransformers["<%~ effect.modelTransformerIdentifier %>"] !== 'function') {
+    throw new TypeError('Model Transformer "<%~ effect.modelTransformerIdentifier %>" must be a function');
+  }
+<% } %>
+
+<% if (it.hasTypes) { %>
+  type Matrix = TEffectMatrix<ModelType, T<%~ it.className %>EffectEvent, T<%~ it.className %>EventMeta>;
+<% } %>
+  const matrix<% if (it.hasTypes) { %>: { -readonly [Event in keyof Matrix]: Matrix[Event] }<% } %> = {};
+<% for (const effect of it.effects.declarations) { %>
+  matrix[eventDictionary["<%~ effect.identifier %>"]] = [modelTransformers["<%~ effect.modelTransformerIdentifier %>"]];
+<% } %>
+  return matrix;
+}
+
+export function create<%~ it.className %>Slice<% if (it.hasTypes) { %><
+  ModelType extends object = T<%~ it.className %>DataModel,
+  Inputs extends TInputMeta<unknown> = TInputMeta<null>,
+><% } %>(
+  modelTransformers<% if (it.hasTypes) { %>: T<%~ it.className %>ModelTransformers<ModelType><% } %>,
+)<% if (it.hasTypes) { %>: AutomataSlice<ModelType, T<%~ it.className %>Event, TMachineMeta<Inputs>><% } %> {
+
+  const slice = new AutomataSlice<% if (it.hasTypes) { %><ModelType, T<%~ it.className %>Event, TMachineMeta<Inputs>><% } %>({
+    id: '<%~ it.className %>',
+    <% if (it.hasTypes) { %>eventValidator: isDeclaredEvent,
+    <% } %>effectMatrix: create<%~ it.className %>EffectMatrix(modelTransformers),
+  });
+  slice.addMachine('<%~ it.className %>', new <%~ it.className %><% if (it.hasTypes) { %><Inputs><% } %>());
+  return slice;
+}

@@ -1,37 +1,26 @@
 import {
-	emitHasMeta,
+	EffectStatement,
 	EmitStatement,
 	getReferenceIdentifier,
 	isDataObject,
 	isFullEmit,
+	isFunctionCall,
+	isPayloadReference,
 	KeyItem,
-	RawKeyItem,
-	subscribeHasMeta,
 	subscribeHasPayload,
 	SubscribeStatement,
 } from '@yantrix/yantrix-parser';
 import { TExpressionRecord } from '../../../../../types/common';
+import { getEmitFields, getEventFieldName, getListenerSources } from '../../../../eventFields.js';
+import { pathRecord } from '../../../../shared';
 import { context } from '../context';
 import { TReducerBoundValueVM } from '../context/serializer';
+import { getExpressionValue } from '../expressions/core';
 
 export type TEventCodeVM = {
 	eventIdentifier: string;
 	metaEntries: TReducerBoundValueVM[];
 };
-
-function getKeyItemIdentifier(item: KeyItem): string {
-	if (isDataObject(item)) {
-		return getReferenceIdentifier(item);
-	}
-	return `_item`;
-}
-
-function keyItemsToRawKeyItems(items: KeyItem[]): RawKeyItem[] {
-	return items.map(item => ({
-		identifier: getKeyItemIdentifier(item),
-		defaultValue: undefined,
-	})) as unknown as RawKeyItem[];
-}
 
 export function getEventCodeModel(e: EmitStatement, expressions: TExpressionRecord): TEventCodeVM {
 	return {
@@ -40,42 +29,68 @@ export function getEventCodeModel(e: EmitStatement, expressions: TExpressionReco
 	};
 }
 
+export function getEffectEventCodeModel(effect: EffectStatement): TEventCodeVM {
+	return {
+		eventIdentifier: effect.identifier,
+		metaEntries: effect.metaKeys.map(identifier => ({
+			targetProperty: identifier,
+			source: {
+				kind: 'defaultProperty',
+				path: pathRecord.context,
+				identifier,
+				fallbackExpression: null,
+			},
+			defaultExpressionValueRight: null,
+		})),
+	};
+}
+
+export function getListenerExpressionFields(event: SubscribeStatement): string[] {
+	const fields = new Set<string>();
+	const visit = (item: KeyItem) => {
+		if (isFunctionCall(item)) {
+			item.args.forEach(visit);
+		} else if (isDataObject(item)) {
+			if (isPayloadReference(item.reference)) fields.add(getReferenceIdentifier(item));
+			if (item.assignedExpression) visit(item.assignedExpression);
+		}
+	};
+	for (const item of getListenerSources(event)) {
+		// Direct reads are described by the bound payload entries. A fallback or a computed
+		// expression can also use incoming fields, even if the direct read has another name.
+		if (!isDataObject(item)) visit(item);
+		else if (item.assignedExpression) visit(item.assignedExpression);
+	}
+	return [...fields];
+}
+
 export function getEventMetaModel(props: {
 	event: EmitStatement;
 	expressions: TExpressionRecord;
 }): TReducerBoundValueVM[] {
 	const { event, expressions } = props;
 
-	if (isFullEmit(event)) {
-		const contextAsKeyItems = event.context.map((rawKeyItem) => {
-			return {
-				$type: 'DataObject' as const,
-				reference: {
-					$type: 'ContextReference' as const,
-					identifier: rawKeyItem.identifier,
-				},
-				assignedExpression: rawKeyItem.defaultValue,
-			};
+	const { bound, computed } = getEmitFields(event);
+	const sources = isFullEmit(event)
+		? event.context.map(item => ({
+			$type: 'DataObject' as const,
+			reference: { $type: 'ContextReference' as const, identifier: item.identifier },
+			assignedExpression: item.defaultValue,
+		})) as unknown as KeyItem[]
+		: event.meta;
+	const entries = context.serializer.getBoundValuesModel({
+		expressions,
+		arr: context.serializer.mapReducerItemsModel({ reducer: sources, sourcePath: pathRecord.context, expressions }),
+		context: bound.map(identifier => ({ identifier })),
+	});
+	for (const { targetProperty, expression } of computed) {
+		entries.push({
+			targetProperty,
+			source: { kind: 'expression', expressionValueRight: getExpressionValue({ expressionRecord: expressions, expression }) },
+			defaultExpressionValueRight: null,
 		});
-
-		return context.serializer.getBoundValuesModel({
-			expressions,
-			arr: context.serializer.mapReducerItemsModel({
-				reducer: contextAsKeyItems as unknown as KeyItem[],
-				sourcePath: 'context',
-				expressions,
-			}),
-			context: keyItemsToRawKeyItems(event.meta),
-		});
-	} else if (emitHasMeta(event)) {
-		return context.serializer.getBoundValuesModel({
-			expressions,
-			arr: context.serializer.mapReducerItemsModel({ reducer: event.meta, sourcePath: 'context', expressions }),
-			context: keyItemsToRawKeyItems(event.meta),
-		});
-	} else {
-		return [];
 	}
+	return entries;
 }
 
 export function getActionPayloadModel(props: {
@@ -84,23 +99,11 @@ export function getActionPayloadModel(props: {
 }): TReducerBoundValueVM[] {
 	const { event, expressions } = props;
 
-	if (subscribeHasMeta(event)) {
-		const targetIdentifiers = subscribeHasPayload(event)
-			? keyItemsToRawKeyItems(event.payload)
-			: keyItemsToRawKeyItems(event.metaItems);
-
-		return context.serializer.getBoundValuesModel({
-			expressions,
-			arr: context.serializer.mapReducerItemsModel({ reducer: event.metaItems, sourcePath: 'meta', expressions }),
-			context: targetIdentifiers,
-		});
-	} else if (subscribeHasPayload(event)) {
-		return context.serializer.getBoundValuesModel({
-			expressions,
-			arr: context.serializer.mapReducerItemsModel({ reducer: event.payload, sourcePath: 'meta', expressions }),
-			context: keyItemsToRawKeyItems(event.payload),
-		});
-	} else {
-		return [];
-	}
+	const sources = getListenerSources(event);
+	const targets = subscribeHasPayload(event) ? event.payload : sources;
+	return context.serializer.getBoundValuesModel({
+		expressions,
+		arr: context.serializer.mapReducerItemsModel({ reducer: sources, sourcePath: pathRecord.payload, expressions }),
+		context: targets.map(item => ({ identifier: getEventFieldName(item) })),
+	});
 }

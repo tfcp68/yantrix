@@ -2,7 +2,7 @@
 	"$schema": "https://json.schemastore.org/package.json",
 	"name": "@yantrix/core",
 	"type": "module",
-	"version": "0.5.5",
+	"version": "0.6.0",
 	"description": "",
 	"contributors": [
 		"Alexander Uskov <https://github.com/octaharon>",
@@ -51,7 +51,7 @@
 		"node": ">=18"
 	},
 	"scripts": {
-		"build": "tsc --noEmit && tsup",
+		"build": "tsup && tsc --noEmit",
 		"test": "vitest run --outputFile=../../test_reports/core.md",
 		"lint": "eslint .",
 		"format": "eslint --fix ."

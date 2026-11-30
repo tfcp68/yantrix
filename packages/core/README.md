@@ -10,6 +10,10 @@ Core bundle includes the following packages:
 - @yantrix/functions
 - @yantrix/utils
 
+`@yantrix/automata` owns the shared contracts, agnostic classes, and extension factories for `Sources`, `Destinations`, and `Storage`. Each implementation package owns its connector-specific options and protocols. The public mixins are available from the Automata index and their named module paths. `@yantrix/core` re-exports the agnostic API.
+
+Concrete implementations extend the agnostic classes through their factories. Import the interval timer and HTTP providers from `@yantrix/providers`. Import the in-memory, Web Storage, and IndexedDB connectors from `@yantrix/storage`. Both packages can be used independently.
+
 <div align="center">
   <img width="128" src="https://github.com/tfcp68/yantrix/blob/main/docs/public/logo.png?raw=true" />
   <h1><code>@yantrix/core</code></h1>
@@ -34,6 +38,36 @@ $ npx nypm install @yantrix/core
 ```
 
 > We suggest using `pnpm`
+
+## MVP runtime
+
+A typical application hydrates its persisted projections, then composes one `Data Model`,
+`Effect Scheduler`, `Main Loop` and one or more generated `Slices`:
+
+```typescript
+import {
+	CoreLoop,
+	EffectScheduler,
+	hydrateModel,
+	ModelStore,
+} from '@yantrix/core';
+
+const hydration = await hydrateModel(initialModel, storageBindings);
+const modelStore = new ModelStore(hydration.model);
+const effectScheduler = new EffectScheduler({ store: modelStore });
+const coreLoop = new CoreLoop({ effectScheduler });
+
+coreLoop.registerSlice(createApplicationSlice(modelTransformers));
+coreLoop.getBus().dispatch(command);
+await coreLoop.whenIdle();
+```
+
+The `Data Model` is a plain serializable snapshot. `ModelStore` only owns that
+snapshot in memory. Persistence belongs to `Storage Adapters` and
+`StorageSyncLoop`. Only `Events` emitted by `FSM` `Event Adapters` trigger `Effects`.
+
+See the [Core Runtime API](https://tfcp68.github.io/yantrix/integrations/180_core_runtime.html)
+and [migration guide](https://tfcp68.github.io/yantrix/integrations/190_core_migration.html).
 
 Then, see the docs:
 

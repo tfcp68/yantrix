@@ -18,9 +18,9 @@ export function startClockCoreLoop(): void {
 	const bus = loop.getBus();
 
 	const adapter = buildAdapter();
-	const automata = new ClockAutomata();
+	const automata = new ClockAutomata(adapter);
 
-	loop.registerAutomata(automata, adapter);
+	loop.registerAutomata(automata);
 	loop.start();
 
 	const timers: TimersSet = {};

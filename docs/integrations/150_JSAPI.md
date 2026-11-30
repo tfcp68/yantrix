@@ -98,3 +98,30 @@ import type { statesMap, TActionsSlider } from './slider_controller.js';
 type TActionLiteral = TActionsSlider;
 type TStateLiteral = keyof typeof statesMap;
 ```
+
+## Generated `Effects` and `Slice`
+
+When a diagram contains `effect/<NAME>`, JavaScript and TypeScript modules also
+export two composition helpers:
+
+```typescript
+const matrix = createSliderEffectMatrix(modelTransformers);
+const slice = createSliderSlice(modelTransformers);
+```
+
+The matrix maps generated numeric `Event` IDs to the supplied `Model Transformers`.
+The `Slice` contains both that matrix and a generated `FSM` instance, so application
+code normally registers `slice` through `CoreLoop.registerSlice()` rather than
+registering `matrix` and the `FSM` independently.
+
+TypeScript output additionally exports `TSliderEvent`, every `Event` ID the diagram declares.
+`TSliderEventMeta` covers every declared `Event`. When several diagrams share one `CoreLoop`, pass the loop's
+`Event Meta` as the second type argument: `createSliderSlice<Model, TLoopEventMeta>(...)`.
+See [Library Checkout](../examples/1100_library_checkout.html).
+
+The diagram also exports `TSliderDataModel`, `TSliderEffectEvent` and `TSliderModelTransformers`. Because
+the diagram does not describe the complete global `Data Model` schema, the
+factory is generic and its default model type is `Record<string, unknown>`.
+
+See [Side `Effects`](../syntax/300_side_effects.html) and
+[Core Runtime API](180_core_runtime.html) for a complete composition example.

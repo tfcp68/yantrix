@@ -7,7 +7,7 @@ import { AutomataEventAdapter, BasicEventBus } from '@yantrix/core';
 import ts from 'typescript';
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest';
 import templates from './fixtures/eventsTemplates';
-import { generateAndSave, generateAutomata, saveFile } from './fixtures/utils';
+import { generateAndSave, generateAndSaveFiles, generateAutomata, saveFile } from './fixtures/utils';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const getGeneratedFixturePath = (name: string) => path.resolve(dirname, 'fixtures/generated', name);
@@ -38,6 +38,83 @@ describe.each([
 		expect(seen).toEqual(expected);
 		cleanup();
 	});
+});
+
+it.each([
+	[ModuleNames.JavaScript, 'js', false],
+	[ModuleNames.TypeScript, 'ts', false],
+	[ModuleNames.PureJavaScript, 'js', false],
+	[ModuleNames.PureJavaScript, 'js', true],
+	[ModuleNames.PureTypeScript, 'js', false],
+	[ModuleNames.PureTypeScript, 'js', true],
+] as const)('delivers every emit/ on state entry in %s (%s, split: %s)', async (lang, extension, split) => {
+	const options = { input: templates.multipleEmits, automataName: 'Emitter', lang };
+	const fixture = `multi_emit_${lang}_${split}`;
+	let entryPath = getGeneratedFixturePath(`${fixture}_generated.${extension}`);
+	if (split) {
+		entryPath = await generateAndSaveFiles(options, fixture);
+	} else {
+		await generateAndSave(options, fixture);
+	}
+	const mod = await import(entryPath);
+	const { First, Second, begin, finish } = mod.eventDictionary;
+	const [bus, machines, cleanup] = mod.createEventBus('multi-emit', { emitter: mod.Emitter ?? mod.createEmitter });
+	const seen: unknown[] = [];
+	const record: Parameters<BasicEventBus['subscribe']>[1] = (entry) => {
+		seen.push([entry.event, entry.meta]);
+		return { ...entry, task_id: 'record', result: null };
+	};
+	bus.subscribe(First, record);
+	bus.subscribe(Second, record);
+	machines.emitter.eventAdapter.addEventEmitter(mod.statesDictionary.Active, () => ({
+		event: Second,
+		meta: { value: 'runtime' },
+	}));
+	bus.dispatch({ event: begin, meta: {} });
+	await bus.whenIdle?.();
+	expect(machines.emitter.state).toBe(mod.statesDictionary.Active);
+	bus.dispatch({ event: finish, meta: {} });
+	await bus.whenIdle?.();
+	expect(machines.emitter.state).toBe(mod.statesDictionary.Done);
+	expect(seen).toEqual([
+		[First, { value: 0, expires: 'never' }],
+		[Second, { value: 'second' }],
+		[First, { value: 3, copied: 0 }],
+		[Second, { value: 'runtime' }],
+	]);
+	cleanup();
+});
+
+it.each([
+	[ModuleNames.JavaScript, 'js'],
+	[ModuleNames.TypeScript, 'ts'],
+	[ModuleNames.PureJavaScript, 'js'],
+	[ModuleNames.PureTypeScript, 'js'],
+] as const)('reads subscribe/ fallback fields from incoming meta in %s', async (lang, extension) => {
+	const input = `stateDiagram-v2
+[*] --> Idle
+Idle --> Done: Move
+note right of Idle
++Init
+subscribe/renamed Move ($value) <= ($original=$alternate)
+subscribe/shorthand Move ($value=$alternate)
+end note`;
+	const fixture = `subscribe_fallback_${lang}`;
+	await generateAndSave({ input, automataName: 'Receiver', lang }, fixture);
+	const mod = await import(getGeneratedFixturePath(`${fixture}_generated.${extension}`));
+	const adapter = mod.createReceiverEventAdapter();
+	for (const [event, key] of [[mod.eventDictionary.renamed, 'original'], [mod.eventDictionary.shorthand, 'value']] as const) {
+		for (const [meta, expected] of [
+			[{ [key]: false, alternate: 9 }, false],
+			[{ [key]: null, alternate: 0 }, 0],
+			[{ alternate: '' }, ''],
+			[{}, null],
+		] as const) {
+			expect(adapter.handleEvent({ event, meta })).toEqual([
+				{ action: mod.actionsDictionary.Move, payload: { value: expected } },
+			]);
+		}
+	}
 });
 
 it('types a generated ordered bus and cleanup for TypeScript consumers', async () => {
@@ -91,28 +168,34 @@ describe('automata Events', () => {
 	describe('per-instance event adapter factory', async () => {
 		const factoryName = 'createEventFactoryAutomataEventAdapter';
 
-		it('typescript exports the factory and the class constructs from it', async () => {
-			const code = await generateAutomata({ input: templates.basicEvents, automataName: 'EventFactoryAutomata', lang: ModuleNames.TypeScript });
-			expect(code).toContain(`export function ${factoryName}(`);
-			expect(code).toContain(`super(${factoryName}())`);
-			expect(code).not.toContain('export const eventAdapter');
-		});
-
 		it('pure-javascript exports the factory and the functional factory constructs from it', async () => {
 			const code = await generateAutomata({ input: templates.basicEvents, automataName: 'EventFactoryAutomata', lang: ModuleNames.PureJavaScript });
 			expect(code).toContain(`export function ${factoryName}(`);
 			expect(code).toContain(`const eventAdapter = ${factoryName}();`);
 		});
 
-		it('class instances each get their own adapter (no shared singleton)', async () => {
-			await generateAndSave({ input: templates.basicEvents, automataName: 'EventFactoryAutomata', lang: ModuleNames.JavaScript }, `event_factory_class`);
-			const mod = await import(getGeneratedFixturePath('event_factory_class_generated.js'));
-			expect(typeof mod[factoryName]).toBe('function');
-			const a = new mod.EventFactoryAutomata();
-			const b = new mod.EventFactoryAutomata();
-			expect(a.eventAdapter).toBeTruthy();
-			expect(b.eventAdapter).toBeTruthy();
-			expect(a.eventAdapter).not.toBe(b.eventAdapter);
+		it.each([
+			[ModuleNames.TypeScript, 'ts'],
+			[ModuleNames.JavaScript, 'js'],
+		] as const)('exports independent factory and instance adapters with diagram routes for %s', async (lang, extension) => {
+			const fixture = `event_factory_class_${extension}`;
+			await generateAndSave({ input: templates.basicEvents, automataName: 'EventFactoryAutomata', lang }, fixture);
+			const mod = await import(getGeneratedFixturePath(`${fixture}_generated.${extension}`));
+			expect(mod).not.toHaveProperty('eventAdapter');
+			const fromFactory = mod[factoryName]();
+			const first = new mod.EventFactoryAutomata().getEventAdapter();
+			const second = new mod.EventFactoryAutomata().getEventAdapter();
+			const adapters = new Set([fromFactory, first, second]);
+			expect(adapters.size).toBe(3);
+
+			for (const adapter of adapters) {
+				expect(adapter.getObservedEvents()).toEqual([mod.eventDictionary.someEvent]);
+				expect(adapter.getObservedStates()).toEqual([mod.statesDictionary.INIT]);
+			}
+			first.removeAllListeners();
+			expect(first.getObservedEvents()).toEqual([]);
+			expect(second.getObservedEvents()).toEqual([mod.eventDictionary.someEvent]);
+			expect(fromFactory.getObservedEvents()).toEqual([mod.eventDictionary.someEvent]);
 		});
 
 		it('functional instances each get their own adapter (no shared singleton)', async () => {
@@ -130,13 +213,6 @@ describe('automata Events', () => {
 			await generateAndSave({ input: templates.basicEvents, automataName: 'EventFactoryAutomata', lang: ModuleNames.PureTypeScript }, `event_factory_pts`);
 			const dts = fs.readFileSync(getGeneratedFixturePath('event_factory_pts_generated.d.ts'), 'utf8');
 			expect(dts).toContain(`export declare function ${factoryName}(): TEventAdapter;`);
-		});
-
-		it('factory adapter is pre-loaded with diagram events', async () => {
-			await generateAndSave({ input: templates.basicEvents, automataName: 'EventFactoryAutomata', lang: ModuleNames.JavaScript }, `event_factory_class`);
-			const mod = await import(getGeneratedFixturePath('event_factory_class_generated.js'));
-			const adapter = mod[factoryName]();
-			expect(adapter.getObservedEvents()).toStrictEqual([mod.eventDictionary.someEvent]);
 		});
 	});
 

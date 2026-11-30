@@ -10,7 +10,6 @@ import {
 	TAutomataEventMetaType,
 	TAutomataStateContext,
 	TBaseClassConstructor,
-	TDefinedValues,
 } from './types/index.js';
 import { IAutomataEventAdapter } from './types/interfaces.js';
 
@@ -127,7 +126,7 @@ export function createEventAdapter<
 				return this;
 			}
 
-			public getObservedEvents(): TDefinedValues<EventType>[] {
+			public getObservedEvents(): EventType[] {
 				return Object
 					.keys(this.#eventListeners)
 					.map(unifyObjectKey<EventType>)
@@ -135,7 +134,7 @@ export function createEventAdapter<
 					.filter(this.validateEvent);
 			}
 
-			public getObservedStates(): TDefinedValues<StateType>[] {
+			public getObservedStates(): StateType[] {
 				return Object
 					.keys(this.#eventEmitters)
 					.map(unifyObjectKey<StateType>)
@@ -150,23 +149,29 @@ export function createEventAdapter<
 		};
 }
 
-/**
- * Basic event adapter class that is used in Yantrix automatas.
- */
-export class AutomataEventAdapter
-	extends createEventAdapter()(AbstractBaseClass)
-	implements
-		IAutomataEventAdapter<
-			TAutomataBaseStateType,
-			TAutomataBaseActionType,
-			TAutomataBaseEventType,
-			Record<TAutomataBaseStateType, any>,
-			Record<TAutomataBaseActionType, any>,
-			Record<TAutomataBaseEventType, any>
-		> {
-	public constructor() {
-		super();
-	}
+function createDefaultEventAdapter<EventType extends number, EventMetaType extends Record<EventType, any>>() {
+	return createEventAdapter<number, number, EventType, Record<number, any>, Record<number, any>, EventMetaType>()(
+		AbstractBaseClass,
+	);
 }
+
+const DefaultEventAdapter = createDefaultEventAdapter() as Omit<typeof AbstractBaseClass, 'prototype'> & {
+	new<EventType extends number, EventMetaType extends Record<EventType, any>>():
+	InstanceType<ReturnType<typeof createDefaultEventAdapter<EventType, EventMetaType>>>;
+};
+
+/** Basic event adapter class that is used in Yantrix automatas. */
+export class AutomataEventAdapter<
+	EventType extends number = number,
+	EventMetaType extends Record<EventType, any> = Record<EventType, any>,
+> extends DefaultEventAdapter<EventType, EventMetaType>
+	implements IAutomataEventAdapter<
+		number,
+		number,
+		EventType,
+		Record<number, any>,
+		Record<number, any>,
+		EventMetaType
+	> {}
 
 export default AutomataEventAdapter;

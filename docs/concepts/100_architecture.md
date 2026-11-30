@@ -44,10 +44,12 @@ of `FSMs`. `Slices` are a suggested way to chop the App logic into independent s
 
 ## Data abstractions
 
-### Data Model
+### `Data Model`
 
-All the App states are stored in a single anemic object structure, which is persisted between runs and deterministically
-describe the behavior of the App. Designing the proper `Data Model` is the essential and the most important step to start laying out logic using `Events` and `Slices`.
+Durable application state is described by one global anemic object contract called the `Data Model`. A concrete
+`Data Model` value is a serializable snapshot. It has no methods, subscriptions or persistence behavior. `ModelStore` owns the
+current in-memory snapshot, while independent `Storage Adapters` can persist selected projections between runs. Designing
+the `Data Model` is the essential first step before laying out logic using `Events` and `Slices`.
 
 `Data Model` contract can be composited from `Slices`, much like [Redux Toolkit](https://redux-toolkit.js.org/) does
 
@@ -68,10 +70,10 @@ Every particular kind of `Source` or `Destination` is represented by a correspon
 -   `IDataSource` for `Source` channels, which allows to declare rules of publishing `Events` from `Source`. That could
     be done via subscription, long and short polling or by exposing hook methods to be used directly throughout the App,
     notably in frontend `UI Components` and/or webserver routes.
--   `IDataDestionation` for `Destination` channels, which receives chosen `Events` and `Data Model` and propagates the required changes
+-   `IDataDestination` for `Destination` channels, which receives chosen `Events` and `Data Model` and propagates the required changes
     into the target endpoint based on them.
 
-### Storage
+### `Storage`
 
 `Storage` is an adapter class to persist the `Data Model` and to load its snapshot, like:
 
@@ -83,6 +85,16 @@ Every particular kind of `Source` or `Destination` is represented by a correspon
 
 The App can have multiple `Storages` which can store different subsets of `Data Model`. When the App starts, it polls
 all the Storages and integrates the received data into an initial `Data Model` snapshot, using composition of Selectors.
+`Storage` polling may run concurrently, but successful snapshots are composed in declaration order to keep hydration
+deterministic. After launch, an independent `Sync Loop` observes committed `Data Model` snapshots, projects the subset
+owned by each `Storage`, and persists it asynchronously without blocking the `Main Loop`. Implementations may coalesce
+intermediate snapshots while a slower write is in flight, but must eventually persist the latest committed projection.
+
+### Package ownership
+
+`@yantrix/automata` owns the shared contracts, agnostic classes, and extension factories for `Sources`, `Destinations`, and `Storage`. Each implementation package owns its connector-specific options and protocols. The public mixins are available from the Automata index and their named module paths. `@yantrix/core` re-exports the agnostic API.
+
+Concrete implementations extend the agnostic classes through their factories. Import the interval timer and HTTP providers from `@yantrix/providers`. Import the in-memory, Web Storage, and IndexedDB connectors from `@yantrix/storage`. Both packages can be used independently.
 
 ## Event Model
 
@@ -114,19 +126,19 @@ See [Code Generation](500_codegen.html#event-bus-order).
 
 ## Data operations
 
-### Predicates
+### `Predicates`
 
-`Predicates` are functions that return a Boolean value and are used to fork the flow of operations inside `FSMs`.
-All `Predicates` are high-order functions that allow compositing them. They come in three flavors:
+`Predicates` return a boolean. `Built-in Predicates` and `Context Predicates` can select a branch inside an `FSM`.
 
 -   `Built-in Predicates` are used to combine other `Predicates` and implement logical operations like `not`, `and` and so
     on.
--   `Model Predicates` have a `Data Model` as a dependency and are supposed to implement conditions that rely on the
-    current state of `Application`
+-   `Model Predicates` evaluate the current `Data Model`. They can guard an `Effect` through `whenModel` or run in a `Source` that produces an `Event`.
 -   `Context Predicates` are bound to a certain `Slice` and its `State Dictionary`, and have a `State`/`Context` pair as a
     dependency. It's designed to create decision branching inside a `Transition Matrix`
 
-### Transformers
+An `FSM` makes decisions from its `State`, `Context`, and `Action Payload`. It never reads the `Data Model`. A `Source` can evaluate a `Model Predicate` and put a model-derived value in `Event Meta`. The `Event Adapter` maps that value into the `Action Payload`.
+
+### `Transformers`
 
 `Transformers` are projection-type functions that come with `Slice` and translate the same types between each other.
 They can be:
@@ -134,8 +146,8 @@ They can be:
 -   `Context Transformers` translate `Contexts` between each other. They are used inside `Transition Matrix` to update the
     internal data of the `FSM` when changing `States`. They are defined as a part of `State Dictionary`
 -   `Reducer Transformers` translate from `State`+`Action/Payload` to `State/Context`
--   `Model Transformers` are a subtype of `Effects` which is context-free and is basically a function that mutates
-    the `Data Model`. They can be composed with `Predicates` to produce `Effects`
+-   `Model Transformers` are a context-free subtype of `Effects`. They project the current
+    `Data Model` snapshot into a new snapshot. They can be composed with `Predicates` to produce conditional `Effects`
 -   `Generic Transformers` are built-in and user-defined pure functions that operate on any contract type and map the
     values. They are the basic building blocks of data manipulation.
 
@@ -169,7 +181,7 @@ erDiagram
 	Slice ||--o{ ActionDictionary: declares
 	Slice ||--o{ FSM: "consists of"
 	Slice ||--o{ StateDictionary: declares
-	Slice ||--o{ StorageAdapter: declares
+	Application ||--o{ StorageAdapter: registers
 	Slice ||--|{ EffectMatrix: declares
 	StateDictionary ||--o{ StateContextType: "is mapped to"
 	StateDictionary ||..|{ ContextPredicates: "declares"

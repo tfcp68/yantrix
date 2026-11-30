@@ -1,2 +1,3 @@
 <%~ include('automata', it) %>
 <%~ include('reducer', it) %>
+<%~ include('events', it) %>

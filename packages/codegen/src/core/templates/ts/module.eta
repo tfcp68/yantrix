@@ -1,4 +1,6 @@
 <%~ include('../js/shared/imports/module', it) %>
+<% if (it.eventMetaContracts.length === 0) { %>import type { TDefinedValues } from '@yantrix/core';
+<% } %>
 <%~ include('../js/shared/forks/module', {...it, hasTypes: true}) %>
 <%~ include('../js/shared/dictionaries/module', {...it, hasTypes: true}) %>
 <%~ include('types/module', it) %>
@@ -9,3 +11,6 @@ export type TActions<%~ it.className %> = keyof typeof actionsMap;
 <%~ include('../js/shared/events/module', {...it, hasTypes: true}) %>
 <%~ include('../js/context/module', {...it, hasTypes: true}) %>
 <%~ include('class/module', {...it, hasTypes: true}) %>
+<% if (it.effects.declarations.length > 0) { %>
+<%~ include('../js/shared/effects/module', {...it, hasTypes: true}) %>
+<% } %>

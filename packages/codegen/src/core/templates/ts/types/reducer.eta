@@ -1,8 +1,10 @@
+type TReducerAutomata = Pick<GenericAutomata, 'state' | 'lastAction' | 'currentCycle'>;
+
 export type TReducerFn = (
   prevContext: TAutomataContext,
   payload: TReducerPayload,
   functionDictionary: FunctionDictionary,
-  automata: GenericAutomata,
+  automata: TReducerAutomata,
 ) => TAutomataContext;
 
 // Runtime reducer lookup uses plain numeric keys (core lib passes number, not branded TStateId)

@@ -192,7 +192,7 @@ function mapReducerItemsModel(props: {
 function getBoundValuesModel(props: {
 	expressions: TExpressionRecord;
 	arr: TReducerSourceVM[];
-	context: RawKeyItem[];
+	context: Pick<RawKeyItem, 'identifier' | 'defaultValue'>[];
 }): TReducerBoundValueVM[] {
 	return props.arr
 		.map((source, index) => {

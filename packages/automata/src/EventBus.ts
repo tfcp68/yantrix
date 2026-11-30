@@ -1,6 +1,12 @@
 import { AbstractBaseClass } from './mixins/BaseClass.js';
 import ExtendedEventContainer from './mixins/ExtendedEventContainer.js';
-import { TAutomataBaseEventType, TAutomataEventStack, TBaseClassConstructor, TEventBusHandler } from './types/index.js';
+import {
+	TAutomataBaseEventType,
+	TAutomataEventMetaType,
+	TAutomataEventStack,
+	TBaseClassConstructor,
+	TEventBusHandler,
+} from './types/index.js';
 import { IAutomataEventBus } from './types/interfaces.js';
 
 export const STACK_RECURSION_LIMIT_RATIO = 2;
@@ -85,7 +91,9 @@ export function createEventBus<
 			 * @param events - The events to dispatch
 			 * @returns This event bus instance
 			 */
-			public dispatch(...events: TAutomataEventStack<EventType, EventMetaType>): this {
+			public dispatch<Keys extends EventType[]>(
+				...events: { [I in keyof Keys]: TAutomataEventMetaType<Keys[I], EventMetaType> }
+			): this {
 				if (events.length && !this.#isProcessing && !this.#eventStack.length) this.#failure = undefined;
 				this.#eventStack.push(...events);
 				this._processEvents();
