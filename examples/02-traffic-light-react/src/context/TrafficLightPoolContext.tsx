@@ -2,7 +2,7 @@ import TLA from '@/generated/TrafficLightAutomata';
 import { createContext, ReactNode, useContext, useRef } from 'react';
 
 export type TTrafficLightPoolItem = {
-	instance: InstanceType<typeof TLA>;
+	instance: TLA;
 	label: string;
 };
 
