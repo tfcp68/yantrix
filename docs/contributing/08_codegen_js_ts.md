@@ -41,7 +41,6 @@ it = {
   },
   events: {
     eventAdapter,                   // { emitters, listeners }
-    createEventBus,                 // { resultVarName }
   },
   dictionaries: {
     actionToStateFromState,         // Record<stateId, Record<actionId, { state, withPredicate, sourceStateId }>>

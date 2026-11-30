@@ -40,6 +40,7 @@ export type T<%~ it.className %>Instance = {
   readonly lastAction: TActionId | null;
   readonly currentCycle: number;
   readonly eventAdapter: TEventAdapter;
+  onEmittedEvents(listener: (events: Array<{ event: number; meta: TAutomataPayload }>) => void): () => void;
   dispatch(ap: { action: TActionId; payload: TAutomataPayload }): { state: TStateId; context: TAutomataContext };
   getContext(): { state: TStateId; context: TAutomataContext };
   pause(): T<%~ it.className %>Instance;

@@ -3,30 +3,32 @@ export const getAction = (name) => actionsDictionary[name];
 export const createAction = (name, payload) => ({ action: actionsDictionary[name], payload });
 export const hasState = (instance, state) => instance.state === statesDictionary[state];
 
+const declaredActions = new Set(Object.values(actionsDictionary));
+
 export function create<%~ it.className %>() {
   let _state = <%~ it.initialStateValue %>;
   let _context = <%~ JSON.stringify(it.initialContext ?? {}) %>;
   let _lastAction = null;
-  let _currentCycle = 0;
+  let _currentCycle = 1;
   let _paused = false;
   let _disabled = false;
   let _queue = [];
   const eventAdapter = create<%~ it.className %>EventAdapter();
+  const emissionListeners = new Set();
 
   const _getNew = (localAction, localState, localContext, localPayload) => {
     _lastAction = localAction;
     const stateTransitions = actionToStateFromStateDict[localState];
-    if (!stateTransitions) return { state: localState, context: localContext };
+    if (!stateTransitions) return;
     const actionMove = stateTransitions[localAction];
-    if (!actionMove) return { state: localState, context: localContext };
-    const newStateObject = { state: actionMove.state[0] };
+    if (!actionMove) return;
+    let newState = actionMove.state[0];
     const contextWithInitial = getDefaultContext(localContext, localPayload);
     if (actionMove.state.length > 1 && actionMove.predicate != null) {
       const resolvedPredicateValue = actionMove.predicate(contextWithInitial, localPayload, functionDictionary);
-      if (resolvedPredicateValue == null) return { state: localState, context: localContext };
-      newStateObject.state = resolvedPredicateValue;
+      if (resolvedPredicateValue == null) return;
+      newState = resolvedPredicateValue;
     }
-    const newState = newStateObject.state;
     const newContextFunc = reducer[newState];
     if (typeof newContextFunc !== 'function') throw new Error('Invalid newContextFunc');
     return {
@@ -35,25 +37,47 @@ export function create<%~ it.className %>() {
     };
   };
 
-  const _runDispatch = ({ action, payload }) => {
-    if (!action || payload === null) return { state: _state, context: _context };
-    if (!(_state in actionToStateFromStateDict)) throw new Error("Invalid state, maybe machine isn't running.");
-    if (!(action in actionToStateFromStateDict[_state])) return { state: _state, context: _context };
-    let localCtx = _getNew(action, _state, _context, payload ?? {});
+  const _transition = ({ state, context }, { action, payload }) => {
+    if (payload === null) return;
+    if (!(state in actionToStateFromStateDict)) throw new Error("Invalid state, maybe machine isn't running.");
+    if (!(action in actionToStateFromStateDict[state])) return;
+    let localCtx = _getNew(action, state, context, payload ?? {});
+    if (!localCtx) return;
     while (byPassedStates.has(localCtx.state)) {
-      localCtx = _getNew(<%~ it.byPassActionValue %>, localCtx.state, localCtx.context, {});
+      const next = _getNew(<%~ it.byPassActionValue %>, localCtx.state, localCtx.context, {});
+      if (!next) break;
+      localCtx = next;
     }
     incrementEpoch();
-    _state = localCtx.state;
-    _context = localCtx.context;
-    _currentCycle++;
-    return { state: _state, context: _context };
+    return localCtx;
+  };
+
+  const _commit = (actions, advanceCycle) => {
+    let snapshot = { state: _state, context: _context };
+    const transitions = [];
+    for (const action of actions) {
+      const next = _transition(snapshot, action);
+      if (next) {
+        snapshot = next;
+        transitions.push(next);
+      }
+    }
+    _queue = [];
+    _state = snapshot.state;
+    _context = snapshot.context;
+    if (advanceCycle) _currentCycle++;
+    const events = transitions.flatMap(entry => eventAdapter.handleTransition(entry));
+    if (events.length) {
+      for (const listener of emissionListeners) listener(events);
+    }
+    return snapshot;
   };
 
   const dispatch = (actionPayload) => {
-    if (_disabled) return { state: _state, context: _context };
+    if (!declaredActions.has(actionPayload.action)) return { state: _state, context: _context };
     if (_paused) { _queue.push(actionPayload); return { state: _state, context: _context }; }
-    return _runDispatch(actionPayload);
+    if (_disabled) return { state: _state, context: _context };
+    return _commit([..._queue, actionPayload], true);
   };
 
   const getContext = () => ({ state: _state, context: { ..._context } });
@@ -61,8 +85,7 @@ export function create<%~ it.className %>() {
   const pause = () => { _paused = true; return instance; };
   const resume = () => {
     _paused = false;
-    const queued = _queue.splice(0);
-    for (const ap of queued) _runDispatch(ap);
+    if (!_disabled) _commit(_queue, false);
     return instance;
   };
   const enable = () => { _disabled = false; return instance; };
@@ -86,8 +109,14 @@ export function create<%~ it.className %>() {
     disable,
     destroy,
     eventAdapter,
+    onEmittedEvents(listener) {
+      emissionListeners.add(listener);
+      return () => { emissionListeners.delete(listener); };
+    },
   };
 
+  const initialContext = reducer[_state](_context, {}, functionDictionary, instance);
+  _context = Object.assign({}, _context, initialContext);
   return instance;
 }
 

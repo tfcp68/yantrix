@@ -77,7 +77,8 @@ export function createAction(name: string, payload: object | null): { action: nu
 export function hasState(instance: TFSMInstance, name: string): boolean
 
 // Event bus factory
-export function createEventBus(id: string, fsms: WeakMap): object
+export function createEventBus(id: string, fsms: Record<string, () => TFSMInstance>):
+  [TEventBus, Record<string, TFSMInstance>, () => void]
 
 // Per-automata event adapter factory (pre-wired with the diagram's listeners/emitters)
 export function create<ClassName>EventAdapter(): TEventAdapter
@@ -101,7 +102,7 @@ const fsm = createTrafficLight();
 
 fsm.state          // current state id (number, read-only)
 fsm.lastAction     // last dispatched action id, or null
-fsm.currentCycle   // dispatch count (number)
+fsm.currentCycle   // current cycle (number)
 
 fsm.getContext()   // { state: number, context: Record<string, unknown> }
 fsm.dispatch({ action: actionsDictionary.Switch, payload: {} })
@@ -110,26 +111,38 @@ fsm.dispatch({ action: actionsDictionary.Switch, payload: {} })
 
 ### Lifecycle
 
+A new `FSM` runs its initial `Reducer` once at cycle 1. Construction publishes no `Events`.
+`disable()` preserves queued `Actions` and `disable(true)` discards them. Calling `resume()` while disabled preserves the queue.
+After `enable()`, the next `resume()` or unpaused dispatch replays it.
+
+The cycle starts at 1. An enabled, unpaused dispatch of a declared `Action` advances it once, even when the `Action`
+has no transition. Replaying a queue through `resume()` leaves the cycle unchanged.
+
 ```javascript
 fsm.pause()        // queues future dispatches instead of processing them
-fsm.resume()       // flushes the queue and resumes normal operation
-fsm.disable()      // drops dispatches (queue not preserved)
+fsm.resume()       // replays the queue when enabled
+fsm.disable()      // preserves the queue
 fsm.enable()       // re-enables dispatch processing
-fsm.destroy()      // clears internal queue and drops event adapter reference
+fsm.destroy()      // clears the internal queue
 ```
 
-### Event adapter
+### `Event Adapter`
 
-Each instance exposes its **own** `eventAdapter` object for wiring up an event bus. The adapter is built per instance by `create<ClassName>EventAdapter()` (called inside the factory), pre-loaded with the listeners/emitters declared in the diagram - so two instances never share adapter state (e.g. a per-instance `setEventMetaValidator`):
+Each `FSM` has its own `Event Adapter`, built by `create<ClassName>EventAdapter()` from the subscriptions and emissions
+declared in the diagram. After an `Action` commits a transition, the `Event Adapter` builds its outgoing `Events` from
+the committed `State` and `Context`. This includes explicit self-transitions. Queued `Actions` publish when they are
+replayed. Call `cleanup()` to disconnect the `FSMs` from the `Event Bus`.
+
+Independently generated machines loaded in the same JavaScript realm share an ID for each `Event` name.
+Use the exporting module's `eventDictionary` to dispatch an `Event`.
 
 ```javascript
-const bus = createEventBus('app', new Map());
+import { createCatalog, createEventBus } from './Catalog.js';
+import { createLoanDesk, eventDictionary } from './LoanDesk.js';
 
-fsm.eventAdapter.addEventEmitter(bus)          // FSM listens to events from bus
-fsm.eventAdapter.addEventListener(event, fn)   // attach a handler for a specific event id
-
-// Or build a standalone, pre-wired adapter without an instance:
-const adapter = createClassNameEventAdapter();
+const [bus, , cleanup] = createEventBus('app', { catalog: createCatalog, desk: createLoanDesk });
+bus.dispatch({ event: eventDictionary.checkoutRequested, meta: { memberId: 'A' } });
+cleanup();
 ```
 
 ### Pure TypeScript declarations

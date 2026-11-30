@@ -1,3 +1,5 @@
+from collections import ChainMap as _ChainMap
+
 # Function dictionary
 function_dictionary = {
 <%~ it.python.functionDict.map(({ key, pyName }) => `    '${pyName}': ${pyName},`).join('\n') + '\n' %>}
@@ -6,6 +8,9 @@ function_dictionary = {
 # User-defined functions
 <%~ it.python.defines.map(d => `function_dictionary['${d.identifier}'] = lambda ${d.args.join(', ')}: ${d.body}`).join('\n') + '\n' %>
 <% } %>
+
+def _instance_functions(lifecycle_functions):
+    return _ChainMap(lifecycle_functions, function_dictionary)
 <% if (it.python.injectedCode) { %>
 
 # Injected functions

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ModuleNames } from '@yantrix/codegen';
 import { assert, beforeEach, describe, expect, it } from 'vitest';
+import { runGuideConsumer } from './fixtures/guideDiagrams';
 import { generateAndSave, generateAndSaveFiles } from './fixtures/utils.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -50,8 +51,8 @@ describe('pure-typescript codegen - state transitions and context', async () => 
 		expect(fsm.lastAction).toBeNull();
 	});
 
-	it('initial currentCycle is 0', () => {
-		expect(fsm.currentCycle).toBe(0);
+	it('initial currentCycle is 1', () => {
+		expect(fsm.currentCycle).toBe(1);
 	});
 
 	it('initial context has counter = null', () => {
@@ -70,7 +71,7 @@ describe('pure-typescript codegen - state transitions and context', async () => 
 
 	it('dispatch increments currentCycle', () => {
 		fsm.dispatch({ action: actionsDictionary.Switch!, payload: {} });
-		expect(fsm.currentCycle).toBe(1);
+		expect(fsm.currentCycle).toBe(2);
 	});
 
 	it('counter increments on each dispatch', () => {
@@ -100,10 +101,12 @@ describe('pure-typescript codegen - state transitions and context', async () => 
 		}
 	});
 
-	it('unknown action does not change state', () => {
+	it('unknown action does not change state or cycle', () => {
 		const before = fsm.state;
+		const cycle = fsm.currentCycle;
 		fsm.dispatch({ action: -999, payload: {} });
 		expect(fsm.state).toBe(before);
+		expect(fsm.currentCycle).toBe(cycle);
 	});
 
 	describe('pause / resume', () => {
@@ -191,6 +194,22 @@ describe('pure-typescript codegen - .d.ts declarations', async () => {
 		const dts = fs.readFileSync(path.join(generatedDir, 'pts_dts', 'TrafficLightDTS.d.ts'), 'utf8');
 		expect(dts).toContain('export declare function createEventBus');
 	});
+
+	it('types emitted events and the unsubscribe callback in a strict consumer', async () => {
+		const consumer = path.join(generatedDir, 'pts_dts', 'emissions.ts');
+		fs.writeFileSync(consumer, `
+import { expectTypeOf } from 'vitest';
+import { createTrafficLightDTS } from './TrafficLightDTS.js';
+
+const machine = createTrafficLightDTS();
+const unsubscribe = machine.onEmittedEvents(events => {
+	expectTypeOf(events).toEqualTypeOf<Array<{ event: number; meta: Record<string, unknown> | null }>>();
+});
+expectTypeOf(unsubscribe).toEqualTypeOf<() => void>();
+unsubscribe();
+`);
+		await runGuideConsumer(consumer);
+	}, 30000);
 });
 
 describe('pure-typescript codegen - module-level exports', async () => {

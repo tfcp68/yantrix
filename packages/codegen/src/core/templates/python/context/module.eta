@@ -6,5 +6,5 @@ def _reducer_<%~ r.stateValue %>(prev_context, payload, function_dictionary):
 reducer = {
 <%~ it.python.reducers.map(r => `    ${r.stateValue}: _reducer_${r.stateValue},`).join('\n') + '\n' %>}
 
-def _get_default_context(prev_context, payload):
+def _get_default_context(prev_context, payload, function_dictionary):
 <%~ it.python.defaultContextLines.length === 0 ? '    return prev_context\n' : '    _result = {}\n' + it.python.defaultContextLines.join('\n') + '\n    return {**prev_context, **_result}\n' %>

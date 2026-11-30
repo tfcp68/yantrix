@@ -130,7 +130,6 @@ export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript
 			eventDictionary: this.eventDictionary,
 			expressions: this.expressions,
 		});
-		const createEventBus = JavaScriptCompiler.events.serializer.getCreateEventBusModel();
 		JavaScriptCompiler.effects.functions.validateEffectProducers(this.effectDeclarations, eventAdapter.emitters);
 		assertListenerFields(this.diagram);
 
@@ -206,7 +205,6 @@ export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript
 			},
 			events: {
 				eventAdapter,
-				createEventBus,
 			},
 			effects: {
 				declarations: this.effectDeclarations,

@@ -49,8 +49,8 @@ describe('pure-javascript codegen - state transitions and context', async () => 
 		expect(fsm.lastAction).toBeNull();
 	});
 
-	it('initial currentCycle is 0', () => {
-		expect(fsm.currentCycle).toBe(0);
+	it('initial currentCycle is 1', () => {
+		expect(fsm.currentCycle).toBe(1);
 	});
 
 	it('initial context has counter = null', () => {
@@ -69,7 +69,7 @@ describe('pure-javascript codegen - state transitions and context', async () => 
 
 	it('dispatch increments currentCycle', () => {
 		fsm.dispatch({ action: actionsDictionary.Switch, payload: {} });
-		expect(fsm.currentCycle).toBe(1);
+		expect(fsm.currentCycle).toBe(2);
 	});
 
 	it('counter increments on each dispatch', () => {
@@ -99,10 +99,12 @@ describe('pure-javascript codegen - state transitions and context', async () => 
 		}
 	});
 
-	it('unknown action does not change state', () => {
+	it('unknown action does not change state or cycle', () => {
 		const before = fsm.state;
+		const cycle = fsm.currentCycle;
 		fsm.dispatch({ action: -999, payload: {} });
 		expect(fsm.state).toBe(before);
+		expect(fsm.currentCycle).toBe(cycle);
 	});
 
 	describe('pause / resume', () => {
@@ -236,8 +238,8 @@ describe('pure-javascript codegen - built-in functions', async () => {
 	Active --> Active: Update
 note left of Active
 	+Init
-	#{ doubled = 0 } <= mult($val, 2)
-	#{ clamped = 0 } <= if(isGreater($v, 100), 100, $v)
+	#{ doubled = 0 } <= mult($val = 0, 2)
+	#{ clamped = 0 } <= if(isGreater($v = 0, 100), 100, $v = 0)
 end note
 `;
 
@@ -274,7 +276,7 @@ describe('pure-javascript codegen - define directive', async () => {
 note left of S
 	+Init
 	define/double(x) => mult(x, 2)
-	#{ result = 0 } <= double($n)
+	#{ result = 0 } <= double($n = 0)
 end note
 `;
 

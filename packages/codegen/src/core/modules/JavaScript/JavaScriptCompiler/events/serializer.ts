@@ -15,13 +15,6 @@ function getEventAdapterModel(props: {
 	};
 }
 
-function getCreateEventBusModel() {
-	return {
-		resultVarName: 'nextEventsToProcess',
-	};
-}
-
 export const eventsSerializer = {
 	getEventAdapterModel,
-	getCreateEventBusModel,
 };
