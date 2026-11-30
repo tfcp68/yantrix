@@ -90,6 +90,24 @@ emit/First ($value=3, $copied=#count)
 end note
 `;
 
+const sessionStarted = `stateDiagram-v2
+[*] --> Idle
+Idle --> Identified: SetToken (token)
+Idle --> Ready: Login
+Identified --> Ready: Login
+note right of Idle
++Init
+subscribe/setToken SetToken ($token)
+subscribe/login Login
+end note
+note right of Identified
+#{authToken} <= $token
+end note
+note right of Ready
+emit/sessionStarted ($tok, $exp='never') <= #{authToken}
+end note
+`;
+
 const emitWithMeta = `
 stateDiagram-v2
 direction TB
@@ -208,6 +226,7 @@ export default {
 	basicSubscribe,
 	basicEmit,
 	multipleEmits,
+	sessionStarted,
 	selfSubscribeAndEmit,
 	wrongEventEmit,
 	emitWithMeta,

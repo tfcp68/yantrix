@@ -1,13 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ModuleNames } from '@yantrix/codegen';
-import ts from 'typescript';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { generateAutomata } from './fixtures/utils';
+import { generateGuideDiagrams, runGuideConsumer } from './fixtures/guideDiagrams';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
-const docs = path.resolve(dirname, '../../../docs');
 let directory: string;
 
 beforeEach(() => {
@@ -22,38 +19,12 @@ afterEach(() => {
 
 // Compile the guide's own program. The extra exports let tests inspect its state after running it.
 async function runGuide(file: string, machines: string | string[], inspect: string[], fixtureDiagram?: string) {
-	const markdown = fs.readFileSync(path.join(docs, file), 'utf8');
-	const names = typeof machines === 'string' ? [machines] : machines;
-	const diagrams = fixtureDiagram === undefined
-		? Array.from(markdown.matchAll(/^```mermaid\r?\n(stateDiagram-v2[\s\S]*?)^```/gm), match => match[1]!)
-		: [fixtureDiagram];
-	if (diagrams.length !== names.length) {
-		throw new Error(`${file}: expected ${names.length} state diagrams, found ${diagrams.length}`);
-	}
-	for (const [index, name] of names.entries()) {
-		const generated = await generateAutomata({
-			input: diagrams[index]!,
-			automataName: name,
-			lang: ModuleNames.TypeScript,
-		});
-		fs.writeFileSync(path.join(directory, 'generated', `${name}.ts`), generated);
-	}
+	const markdown = await generateGuideDiagrams(path.join(directory, 'generated'), file, machines, fixtureDiagram);
 
 	const blocks = Array.from(markdown.matchAll(/^```(?:ts|typescript)\r?\n([\s\S]*?)^```/gm), match => match[1]);
 	const entry = path.join(directory, 'guide.ts');
 	fs.writeFileSync(entry, [...blocks, `export { ${inspect.join(', ')} };`].join('\n\n'));
-	const program = ts.createProgram([entry], {
-		module: ts.ModuleKind.NodeNext,
-		target: ts.ScriptTarget.ES2022,
-		types: ['node'],
-		strict: true,
-		noUncheckedIndexedAccess: true,
-		noEmitOnError: true,
-	});
-	const diagnostics = ts.getPreEmitDiagnostics(program);
-	expect(diagnostics.map(diagnostic => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')), file).toEqual([]);
-	program.emit();
-	return import(path.join(directory, 'guide.js'));
+	return runGuideConsumer(entry, file);
 }
 
 it('runs the documented counter commands and preserves the snapshot for a no-op', async () => {

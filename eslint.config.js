@@ -29,6 +29,7 @@ const consoleAllowedMethods = [
 export default config(
 	{
 		type: 'lib',
+		componentExts: ['ts.fixture'],
 		stylistic: {
 			indent: 'tab',
 			jsx: true,
@@ -46,6 +47,7 @@ export default config(
 			'examples/*/src/generated/**',
 			'packages/yantrix-parser/src/generated/*',
 			'packages/codegen-tests/src/fixtures/generated/**',
+			'packages/codegen-tests/src/{library-restart-*,mvp-example-*}/**',
 		],
 		typescript: {
 			overrides: {
@@ -87,7 +89,7 @@ export default config(
 		},
 	},
 	{
-		files: ['**/*.{ts,tsx,js,jsx}'],
+		files: ['**/*.{ts,tsx,js,jsx,ts.fixture}'],
 		rules: {
 			'eslint-comments/no-unlimited-disable': 'off',
 			'unicorn/consistent-function-scoping': 'off',

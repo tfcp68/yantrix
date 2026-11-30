@@ -186,9 +186,9 @@ it('preserves declaration order when a state emits a regular Event and an Effect
 		context: { count: 7 },
 	});
 
-	expect(emitted.map((event: { event: number }) => event.event)).toEqual([
-		generated.eventDictionary.notification,
-		generated.eventDictionary.modelUpdated,
+	expect(emitted).toStrictEqual([
+		{ event: generated.eventDictionary.notification, meta: {} },
+		{ event: generated.eventDictionary.modelUpdated, meta: { count: 7 } },
 	]);
 });
 

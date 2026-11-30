@@ -90,6 +90,35 @@ it.each([
 	[ModuleNames.TypeScript, 'ts'],
 	[ModuleNames.PureJavaScript, 'js'],
 	[ModuleNames.PureTypeScript, 'js'],
+] as const)('delivers the trailing sessionStarted metadata default in %s', async (lang, extension) => {
+	const fixture = `session_started_${lang}`;
+	await generateAndSave({ input: templates.sessionStarted, automataName: 'Session', lang }, fixture);
+	const mod = await import(getGeneratedFixturePath(`${fixture}_generated.${extension}`));
+	const { setToken, login, sessionStarted } = mod.eventDictionary;
+	for (const token of ['abc', '', null]) {
+		const [bus, machines, cleanup] = mod.createEventBus('sessions', { session: mod.Session ?? mod.createSession });
+		const delivered = vi.fn();
+		bus.subscribe(sessionStarted, delivered);
+		try {
+			if (token !== null) {
+				bus.dispatch({ event: setToken, meta: { token } });
+				await bus.whenIdle?.();
+			}
+			expect(machines.session.getContext().context).toStrictEqual(token === null ? {} : { authToken: token });
+			bus.dispatch({ event: login, meta: {} });
+			await bus.whenIdle?.();
+			expect(delivered.mock.calls).toStrictEqual([[{ event: sessionStarted, meta: { tok: token, exp: 'never' } }]]);
+		} finally {
+			cleanup();
+		}
+	}
+});
+
+it.each([
+	[ModuleNames.JavaScript, 'js'],
+	[ModuleNames.TypeScript, 'ts'],
+	[ModuleNames.PureJavaScript, 'js'],
+	[ModuleNames.PureTypeScript, 'js'],
 ] as const)('reads subscribe/ fallback fields from incoming meta in %s', async (lang, extension) => {
 	const input = `stateDiagram-v2
 [*] --> Idle
