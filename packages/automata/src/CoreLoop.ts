@@ -36,9 +36,26 @@ type TRegisteredDestination = {
 	stop: () => void;
 };
 
-type TRegisteredSlice<EventType extends TAutomataBaseEventType, EventMetaType extends { [K in EventType]: any }> = {
-	id: string;
-	slice: IAutomataSlice<EventType, EventMetaType, any>;
+type TCompatibleEventMeta<
+	Event extends number,
+	Local extends Record<Event, unknown>,
+	Global extends Record<Event, unknown>,
+> = {
+	[Key in Event]: [Local[Key] | null] extends [Global[Key] | null]
+		? [Global[Key] | null] extends [Local[Key] | null] ? never : Key
+		: Key;
+}[Event] extends never ? unknown : never;
+
+type TSliceRegistration<
+	Event extends number,
+	Meta extends Record<Event, unknown>,
+	Model extends object,
+	SliceEvent extends Event,
+> = Pick<IAutomataSlice<SliceEvent, Meta, Model>, 'getMachines' | 'onMachinesChanged'>
+& Pick<IAutomataSlice<Event, Meta, Model>, 'getEventMatrix'>;
+
+type TRegisteredSlice = {
+	slice: { start: () => void; stop: (clearStack?: boolean) => void };
 	detach: TUnsub;
 };
 
@@ -86,7 +103,7 @@ export class CoreLoop<
 	private readonly destinations: Map<string, TRegisteredDestination> = new Map();
 	private readonly destinationsByEvent: Map<number, Set<TRegisteredDestination>> = new Map();
 	private readonly wildcardDestinations: Set<TRegisteredDestination> = new Set();
-	private readonly slices: Map<string, TRegisteredSlice<EventType, EventMetaType>> = new Map();
+	private readonly slices: Map<string, TRegisteredSlice> = new Map();
 	private destinationRegistrationOrder = 0;
 	private readonly sources: Map<string, {
 		id: string;
@@ -203,13 +220,23 @@ export class CoreLoop<
 	}
 
 	/** Registers a `Slice`'s `FSMs` and `Effect Matrix` as one composition unit. */
-	public registerSlice(slice: IAutomataSlice<EventType, EventMetaType, ModelType>): this {
+	public registerSlice(slice: IAutomataSlice<EventType, EventMetaType, ModelType>): this;
+	public registerSlice<SliceEvent extends EventType, SliceMeta extends Record<SliceEvent, unknown>>(
+		slice: IAutomataSlice<SliceEvent, SliceMeta, ModelType>
+			& TCompatibleEventMeta<SliceEvent, SliceMeta, EventMetaType>,
+	): this;
+	public registerSlice<SliceEvent extends EventType, SliceMeta extends Record<SliceEvent, unknown>>(
+		slice: IAutomataSlice<SliceEvent, SliceMeta, ModelType>,
+	): this {
+		// The registration surface only observes machines and reads the matrix. The per-key check above
+		// establishes the same metadata in both directions for every ID shared with the loop.
+		const composition = slice as unknown as TSliceRegistration<EventType, EventMetaType, ModelType, SliceEvent>;
 		if (!this.effectScheduler) throw new Error('CoreLoop requires an Effect Scheduler to register a Slice');
 		if (!slice.id) throw new Error('Slice must provide a non-empty string id');
 		if (this.slices.has(slice.id)) throw new Error(`Slice with id "${slice.id}" already registered`);
 
 		const registrations = new Map<string, TRegisteredAutomata>();
-		const register = (machine: IAutomata<any, any, EventType, any, any, EventMetaType>) => {
+		const register = (machine: IAutomata<any, any, SliceEvent, any, any, EventMetaType>) => {
 			this.registerAutomata(machine);
 			registrations.set(machine.correlationId, this.automata.get(machine.correlationId)!);
 		};
@@ -226,11 +253,11 @@ export class CoreLoop<
 			removeEffectMatrix();
 		};
 		try {
-			for (const machine of Object.values(slice.getMachines())) register(machine);
-			stopObserving = slice.onMachinesChanged?.(register, machine => unregister(machine.correlationId));
-			removeEffectMatrix = this.effectScheduler.addMatrix(slice.getEventMatrix());
+			for (const machine of Object.values(composition.getMachines())) register(machine);
+			stopObserving = composition.onMachinesChanged?.(register, machine => unregister(machine.correlationId));
+			removeEffectMatrix = this.effectScheduler.addMatrix(composition.getEventMatrix());
 			slice.start();
-			this.slices.set(slice.id, { id: slice.id, slice, detach });
+			this.slices.set(slice.id, { slice, detach });
 		} catch (error) {
 			detach();
 			throw error;
@@ -272,9 +299,10 @@ export class CoreLoop<
 		ActionType extends TAutomataBaseActionType,
 		ContextType extends { [K in StateType]: any } = Record<StateType, any>,
 		PayloadType extends { [K in ActionType]: any } = Record<ActionType, any>,
+		MachineEvent extends EventType = EventType,
 	>(
-		machine: IAutomata<StateType, ActionType, EventType, ContextType, PayloadType, EventMetaType>,
-		adapter?: IAutomataEventAdapter<StateType, ActionType, EventType, ContextType, PayloadType, EventMetaType>,
+		machine: IAutomata<StateType, ActionType, MachineEvent, ContextType, PayloadType, EventMetaType>,
+		adapter?: IAutomataEventAdapter<StateType, ActionType, MachineEvent, ContextType, PayloadType, EventMetaType>,
 	): this {
 		const id = machine.correlationId;
 		if (this.automata.has(id)) throw new Error(`Automata with id "${id}" already registered`);
@@ -285,7 +313,7 @@ export class CoreLoop<
 			?? (new AutomataEventAdapter() as unknown as IAutomataEventAdapter<
 				StateType,
 				ActionType,
-				EventType,
+				MachineEvent,
 				ContextType,
 				PayloadType,
 				EventMetaType
@@ -307,7 +335,11 @@ export class CoreLoop<
 				const nextEventsToProcess: TAutomataEventStack<EventType, EventMetaType> = [];
 
 				// 1) Event -> Actions
-				const actions = bridge.handleEvent({ event, meta });
+				// The adapter validates the delivered event and looks up its listener by that ID.
+				// A prior subscriber can change the envelope after the bus selects callbacks.
+				const actions = bridge.handleEvent(
+					{ event, meta } as TAutomataEventMetaType<MachineEvent, EventMetaType>,
+				);
 
 				// 2) Actions -> FSM -> Transition -> Emitted Events
 				const previousBatch = currentBatch;

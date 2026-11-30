@@ -3,7 +3,7 @@ import { fsm_context, getRoute } from '../store/store';
 import { TListenerCallback, TUseFSMInput } from '../types';
 
 /** Publish routes only while subscribed. Server or abandoned renders cannot claim a name. */
-export function useFSMRegistration(instance: TUseFSMInput, name?: string) {
+export function useFSMRegistration<Machine extends TUseFSMInput>(instance: Machine, name?: string) {
 	const subscribe = useCallback((listener: TListenerCallback) => {
 		fsm_context.initializeFSM(instance, name);
 		const store = fsm_context.getStore(instance.correlationId);

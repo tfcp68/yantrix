@@ -1,7 +1,6 @@
 import {
 	TAutomataActionPayload,
 	TAutomataBaseActionType,
-	TStaticMethods,
 } from '@yantrix/core';
 import { useMemo, useRef, useSyncExternalStore } from 'react';
 import { trace } from '../debug';
@@ -26,10 +25,14 @@ type TGenericAction = TAutomataActionPayload<
  * Like {@link useFSM} but derives a `selection` via a selector function.
  * Re-renders only when the selection changes (shallow or custom equality).
  */
-export function useFSMWithSelector<Selection, TContext = TExtractAutomataContext<TAutomata>>(
-	instance: TUseFSMInput,
-	options: TUseFSMOptions<TAutomata, Selection>,
-): TUseFsmReturnWithSelection<Selection, TContext> {
+export function useFSMWithSelector<
+	Selection,
+	TContext = TExtractAutomataContext<TAutomata>,
+	Machine extends TUseFSMInput = TUseFSMInput,
+>(
+	instance: Machine,
+	options: TUseFSMOptions<Machine, Selection>,
+): TUseFsmReturnWithSelection<Selection, TContext, Machine> {
 	const selectorFn = options.selector;
 	const isEqualFn = options.isEqual;
 
@@ -52,7 +55,7 @@ export function useFSMWithSelector<Selection, TContext = TExtractAutomataContext
 	const lastSelectionRef = useMemo(() => ({ current: null as Selection | null }), [instance]);
 
 	const getSnapshot = (): Selection =>
-		getSnapshotWithSelector<Selection, TStaticMethods>(
+		getSnapshotWithSelector(
 			store,
 			staticsRef,
 			selectorFn,

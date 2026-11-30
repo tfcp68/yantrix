@@ -143,7 +143,9 @@ export function createAutomata<
 				return this;
 			}
 
-			init(params: TAutomataParams<StateType, ActionType, EventType, ContextType, PayloadType, EventMetaType>): this {
+			init(
+				params: TAutomataParams<StateType, ActionType, EventType, ContextType, PayloadType, EventMetaType>,
+			): this {
 				const {
 					state = null,
 					context,
@@ -327,37 +329,48 @@ export function createAutomata<
 				return this;
 			};
 
-			getEventAdapter(): IAutomataEventAdapter<StateType, ActionType, EventType, ContextType, PayloadType, EventMetaType> | null {
+			getEventAdapter() {
 				return this.eventAdapter;
 			}
 
-			setEventAdapter: (adapter: IAutomataEventAdapter<StateType, ActionType, EventType, ContextType, PayloadType, EventMetaType> | null) => this = (adapter = null) => {
-				this.eventAdapter = adapter;
-				return this;
-			};
+			setEventAdapter: (
+				adapter: IAutomataEventAdapter<
+					StateType,
+					ActionType,
+					EventType,
+					ContextType,
+					PayloadType,
+					EventMetaType
+				> | null,
+			) => this = (adapter = null) => {
+					this.eventAdapter = adapter;
+					return this;
+				};
 		};
 }
 
-/**
- * Class that represents a basic Yantrix Automata instance.
- */
-export class GenericAutomata
-	extends createAutomata<
-		TAutomataBaseStateType,
-		TAutomataBaseActionType,
-		TAutomataBaseEventType,
-		Record<TAutomataBaseStateType, any>,
-		Record<TAutomataBaseActionType, any>,
-		Record<TAutomataBaseEventType, any>
-	>()(AbstractBaseClass)
-	implements
-		IAutomata<
-			TAutomataBaseStateType,
-			TAutomataBaseActionType,
-			TAutomataBaseEventType,
-			Record<TAutomataBaseStateType, any>,
-			Record<TAutomataBaseActionType, any>,
-			Record<TAutomataBaseEventType, any>
-		> {}
+function createDefaultAutomata<EventType extends number, EventMetaType extends Record<EventType, any>>() {
+	return createAutomata<number, number, EventType, Record<number, any>, Record<number, any>, EventMetaType>()(
+		AbstractBaseClass,
+	);
+}
+
+type TDefaultAutomata<EventType extends number, EventMetaType extends Record<EventType, any>> =
+	InstanceType<ReturnType<typeof createDefaultAutomata<EventType, EventMetaType>>>;
+
+// All specializations use the same mixin implementation and constructor at runtime.
+const DefaultAutomata = createDefaultAutomata() as Omit<typeof AbstractBaseClass, 'prototype'> & {
+	new<EventType extends number, EventMetaType extends Record<EventType, any>>(
+		adapter?: TDefaultAutomata<EventType, EventMetaType>['eventAdapter'],
+		...args: any[]
+	): TDefaultAutomata<EventType, EventMetaType>;
+};
+
+/** Class that represents a basic Yantrix Automata instance. */
+export class GenericAutomata<
+	EventType extends number = number,
+	EventMetaType extends Record<EventType, any> = Record<EventType, any>,
+> extends DefaultAutomata<EventType, EventMetaType>
+	implements IAutomata<number, number, EventType, Record<number, any>, Record<number, any>, EventMetaType> {}
 
 export default GenericAutomata;
