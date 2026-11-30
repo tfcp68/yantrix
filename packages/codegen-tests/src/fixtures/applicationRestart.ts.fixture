@@ -114,28 +114,38 @@ async function startLibrary(order: TEventBusOrder, backend: IKeyValueStorage, se
 }
 
 export async function verifyRestart(order: TEventBusOrder) {
+	async function verifyCheckout(
+		library: Awaited<ReturnType<typeof startLibrary>>,
+		memberId: string,
+		available: number,
+		...priorEvents: TAutomataEventMetaType<TEvent, TMeta>[]
+	) {
+		const checkout = { event: events.checkoutRequested, meta: { memberId } };
+		const request = { event: events.copyRequested, meta: { memberId } };
+		const checkedOut = { event: events.copyCheckedOut, meta: { memberId } };
+		const stock = { event: events.stockChanged, meta: { available, memberId } };
+		const approved = { event: events.loanApproved, meta: { memberId } };
+
+		library.bus.dispatch(checkout);
+		await library.loop.whenIdle();
+		expect(library.deskHandler.mock.calls).toEqual([[checkout], [checkedOut]]);
+		expect(library.catalogHandler.mock.calls).toEqual([[request]]);
+		const siblings = order === 'fifo' ? [checkedOut, stock] : [stock, checkedOut];
+		expect(library.delivered).toEqual([...priorEvents, checkout, request, ...siblings, approved]);
+	}
+
 	const bytes = new Map<string, string>();
 	const backend = {
 		getItem: vi.fn((key: string) => bytes.get(key) ?? null),
 		setItem: vi.fn((key: string, value: string) => { bytes.set(key, value); }),
 		removeItem: vi.fn((key: string) => { bytes.delete(key); }),
 	};
-	const checkout = { event: events.checkoutRequested, meta: { memberId: 'A' } };
-	const request = { event: events.copyRequested, meta: { memberId: 'A' } };
-	const checkedOut = { event: events.copyCheckedOut, meta: { memberId: 'A' } };
-	const stock = { event: events.stockChanged, meta: { available: 1, memberId: 'A' } };
-	const approved = { event: events.loanApproved, meta: { memberId: 'A' } };
 	const ledger = { available: 1, loans: ['A'] };
 
 	const first = await startLibrary(order, backend, 'first');
 	expect(backend.getItem.mock.calls).toEqual([['library']]);
 	expect(backend.setItem).not.toHaveBeenCalled();
-	first.bus.dispatch(checkout);
-	await first.loop.whenIdle();
-	expect(first.deskHandler.mock.calls).toEqual([[checkout], [checkedOut]]);
-	expect(first.catalogHandler.mock.calls).toEqual([[request]]);
-	const siblings = order === 'fifo' ? [checkedOut, stock] : [stock, checkedOut];
-	expect(first.delivered).toEqual([checkout, request, ...siblings, approved]);
+	await verifyCheckout(first, 'A', 1);
 
 	const final = first.store.get();
 	expect(final).toEqual({ session: 'first', ledger });
@@ -168,8 +178,7 @@ export async function verifyRestart(order: TEventBusOrder) {
 	expect(backend.getItem.mock.calls).toEqual([['library'], ['library']]);
 	expect(backend.setItem).toHaveBeenCalledTimes(1);
 
-	restarted.bus.dispatch({ event: events.checkoutRequested, meta: { memberId: 'B' } });
-	await restarted.loop.whenIdle();
+	await verifyCheckout(restarted, 'B', 0, unrelated);
 	await restarted.sync.whenIdle();
 	const finalLedger = { available: 0, loans: ['A', 'B'] };
 	const finalSnapshot = restarted.store.get();

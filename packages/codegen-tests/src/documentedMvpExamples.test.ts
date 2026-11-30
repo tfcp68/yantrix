@@ -24,7 +24,7 @@ async function runGuide(file: string, machines: string | string[], inspect: stri
 	const blocks = Array.from(markdown.matchAll(/^```(?:ts|typescript)\r?\n([\s\S]*?)^```/gm), match => match[1]);
 	const entry = path.join(directory, 'guide.ts');
 	fs.writeFileSync(entry, [...blocks, `export { ${inspect.join(', ')} };`].join('\n\n'));
-	return runGuideConsumer(entry);
+	return runGuideConsumer(entry, file);
 }
 
 it('runs the documented counter commands and preserves the snapshot for a no-op', async () => {

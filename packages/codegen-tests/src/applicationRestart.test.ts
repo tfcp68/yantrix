@@ -13,8 +13,9 @@ describe('library checkout across an application restart', () => {
 		directory = fs.mkdtempSync(fileURLToPath(new URL('./library-restart-', import.meta.url)));
 		await generateGuideDiagrams(directory, 'examples/1100_library_checkout.md', ['Catalog', 'LoanDesk']);
 		const consumer = path.join(directory, 'applicationRestart.ts');
-		fs.copyFileSync(new URL('./fixtures/applicationRestart.ts.fixture', import.meta.url), consumer);
-		({ verifyRestart } = await runGuideConsumer(consumer));
+		const fixture = 'fixtures/applicationRestart.ts.fixture';
+		fs.copyFileSync(new URL(fixture, import.meta.url), consumer);
+		({ verifyRestart } = await runGuideConsumer(consumer, fixture));
 	}, 30000);
 
 	afterAll(() => {

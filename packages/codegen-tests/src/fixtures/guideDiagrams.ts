@@ -33,7 +33,7 @@ export async function generateGuideDiagrams(
 	return markdown;
 }
 
-export async function runGuideConsumer(entry: string) {
+export async function runGuideConsumer(entry: string, label = entry) {
 	const program = ts.createProgram([entry], {
 		module: ts.ModuleKind.NodeNext,
 		target: ts.ScriptTarget.ES2022,
@@ -43,7 +43,7 @@ export async function runGuideConsumer(entry: string) {
 		noEmitOnError: true,
 	});
 	const diagnostics = ts.getPreEmitDiagnostics(program);
-	expect(diagnostics.map(diagnostic => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')), entry).toEqual([]);
+	expect(diagnostics.map(diagnostic => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')), label).toEqual([]);
 	program.emit();
 	return import(entry.replace(/\.ts$/, '.js'));
 }
