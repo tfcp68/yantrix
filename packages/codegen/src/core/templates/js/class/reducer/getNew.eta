@@ -3,7 +3,7 @@ const getNew = (
   localState<% if (it.hasTypes) { %>: number<% } %>,
   localContext<% if (it.hasTypes) { %>: TAutomataContext<% } %>,
   localPayload<% if (it.hasTypes) { %>: TReducerPayload<% } %>,
-)<% if (it.hasTypes) { %>: TRootReducerOutput | undefined<% } %> => {
+)<% if (it.hasTypes) { %>: TReducedState | undefined<% } %> => {
   this.lastAction = localAction;
 
   const stateTransitions = transitions[localState];

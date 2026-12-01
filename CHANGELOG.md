@@ -54,6 +54,10 @@
 
 ### Breaking changes in 0.6.0
 
+Regenerating a diagram with `emit/` or a supported `effect/` on a `+ByPass` `State` now publishes those `Events`.
+`+ByPass` starts the next transition automatically. Each entered `State` contributes its `Events` in entry order
+using its own updated `Context`. The `FSM` publishes the batch after installing the final `State`.
+
 Standalone `FSMs` (pure JavaScript, pure TypeScript, Python) publish their own `Events` for each committed transition.
 Remove code that forwards `handleTransition()` results to an `Event Bus`, or each `Event` is delivered twice.
 `createEventBus` requires every factory with an `Event Adapter` or an emission hook to provide `onEmittedEvents(listener)`

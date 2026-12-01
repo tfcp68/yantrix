@@ -538,6 +538,21 @@ describe(`automata`, () => {
 			expect(sampleInstance.getContext()).toEqual(reducer.mock.results[0]?.value);
 		});
 
+		it('rejects an invalid intermediate State before installing or publishing any entry', () => {
+			const adapter = new EventAdapterTest();
+			const emit = vitest.spyOn(adapter, 'handleTransition');
+			sampleInstance.setEventAdapter(adapter);
+			sampleInstance.init({
+				...state,
+				rootReducer: () => ({ state: 200, context: null, intermediateStates: [state, { state: -1, context: null }] }),
+			});
+			sampleInstance.pause().dispatch(sampleAction);
+			expect(() => sampleInstance.resume()).toThrow('Invalid intermediate State: -1');
+			expect(sampleInstance.getContext()).toEqual(state);
+			expect(sampleInstance.getActionQueue()).toEqual([sampleAction]);
+			expect(emit).not.toHaveBeenCalled();
+		});
+
 		it('is pure function', () => {
 			const sampleActionCopy = JSON.parse(JSON.stringify(sampleAction));
 			sampleInstance.dispatch(sampleAction);

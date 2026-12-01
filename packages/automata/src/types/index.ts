@@ -163,6 +163,8 @@ export type TAutomataReducer<
 ) => TAutomataStateContext<NewStateType, ContextType> & {
 	/** Set to false when the action does not match a transition, including a failed guard. */
 	transitioned?: boolean;
+	/** Ordered `State` and `Context` snapshots entered before the final `State` in this `Action`. */
+	intermediateStates?: ReadonlyArray<TAutomataStateContext<StateType, ContextType>>;
 };
 
 /**
@@ -185,7 +187,7 @@ export type TAutomataDispatch<
 	NewStateType extends StateType = StateType,
 > = (
 	actionWithPayload: TAutomataActionPayload<ActionType, PayloadType>,
-) => ReturnType<TAutomataReducer<StateType, ActionType, ContextType, PayloadType, NewStateType>>;
+) => Omit<ReturnType<TAutomataReducer<StateType, ActionType, ContextType, PayloadType, NewStateType>>, 'intermediateStates'>;
 
 /** Idempotent callback that removes a registration or subscription. */
 export type TSubscriptionCancelFunction = () => void;

@@ -67,7 +67,7 @@ def <%~ it.python.snakeName %>():
             'context': new_context_func(context_with_initial, local_payload, function_dictionary),
         }
 
-    def _reduce_action(previous, action_payload):
+    def _reduce_action(previous, action_payload, transitions):
         action = action_payload.get('action')
         payload = action_payload.get('payload')
         if action is None or payload is None:
@@ -84,6 +84,7 @@ def <%~ it.python.snakeName %>():
             bypassed = _get_new(bypass_action, local_ctx['state'], local_ctx['context'], {})
             if bypassed is None:
                 break
+            transitions.append(local_ctx)
             local_ctx = bypassed
         _epoch[0] += 1
         return local_ctx
@@ -92,7 +93,7 @@ def <%~ it.python.snakeName %>():
         snapshot = {'state': _state[0], 'context': _context[0]}
         transitions = []
         for action in actions:
-            next_snapshot = _reduce_action(snapshot, action)
+            next_snapshot = _reduce_action(snapshot, action, transitions)
             if next_snapshot is not None:
                 transitions.append(next_snapshot)
                 snapshot = next_snapshot

@@ -49,6 +49,7 @@ flowchart LR
     C --> D[EventBus.dispatch\nevent + meta]
 ```
 
-> **Note:** Emit fires on state *enter*, not on action dispatch. Only emitters for the new state run.
+Each entered `State`, including a [`+ByPass` `State`](100_data_objects.md#bypass), contributes its declared `Events`
+in declaration order using its own updated `Context`. The `FSM` installs the final `State` before publishing the batch.
 
 See [Events](200_events.md) and [Event Model](../concepts/300_event_model.md).

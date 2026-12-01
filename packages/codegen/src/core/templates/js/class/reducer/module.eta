@@ -14,13 +14,15 @@
   let localCtx = getNew(action, state, context, payload);
   if (!localCtx) return { state, context, transitioned: false };
 
+  let intermediateStates<% if (it.hasTypes) { %>: TReducedState[] | undefined<% } %>;
   while (byPassedStates.has(localCtx.state)) {
     const next = getNew(<%~ it.byPassActionValue %>, localCtx.state, localCtx.context, {});
     if (!next) break;
+    (intermediateStates ??= []).push(localCtx);
     localCtx = next;
   }
 
   incrementEpoch();
 
-  return localCtx;
+  return intermediateStates ? { ...localCtx, intermediateStates } : localCtx;
 <% if (it.hasTypes) { %>})<% } else { %>}<% } %>

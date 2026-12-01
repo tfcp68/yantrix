@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ModuleNames } from '@yantrix/codegen';
 import { CoreLoop, EffectScheduler, ModelStore } from '@yantrix/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { generateAndSave, generateAutomata } from './fixtures/utils';
 
@@ -74,6 +74,51 @@ describe.each([
 		expect(store.get()).toEqual({ count: 7 });
 		expect(Object.keys(slice.getMachines())).toHaveLength(1);
 		expect(slice.getEventEffects(generated.eventDictionary.modelUpdated)).toHaveLength(1);
+	});
+
+	it('commits Effects from a bypass and its destination together using each entry\'s Context', async () => {
+		const input = `stateDiagram-v2
+			[*] --> Idle: Init
+			Idle --> Intermediate: Advance
+			Intermediate --> Done: [-]
+			note right of Idle
+				+Init
+				subscribe/advance Advance ($marker)
+			end note
+			note right of Intermediate
+				+ByPass
+				#{marker} <= $marker
+				effect/stepRecorded <= (marker)
+			end note
+			note right of Done
+				#{marker} <= inc(#marker)
+				effect/stepRecorded <= (marker)
+			end note`;
+		const fixture = `bypass_effect_${extension}`;
+		await generateAndSave({ input, automataName: 'BypassFlow', lang: language }, fixture);
+		const { createBypassFlowSlice, eventDictionary } = await import(generatedPath(fixture, extension));
+
+		interface IModel { markers: readonly number[] }
+		const store = new ModelStore<IModel>({ markers: [] });
+		const onCommit = vi.fn();
+		const unsubscribe = store.subscribe(onCommit);
+		const loop = new CoreLoop({ effectScheduler: new EffectScheduler({ store }) });
+		const slice = createBypassFlowSlice({
+			stepRecorded: (event: { meta: { marker: number } }, model: IModel) => ({
+				markers: [...model.markers, event.meta.marker],
+			}),
+		});
+		try {
+			loop.registerSlice(slice);
+			loop.getBus().dispatch({ event: eventDictionary.advance, meta: { marker: 7 } });
+			await loop.whenIdle();
+			expect(store.get().markers).toEqual([7, 8]);
+			expect(onCommit).toHaveBeenCalledOnce();
+		} finally {
+			unsubscribe();
+			loop.unregisterSlice(slice.id);
+			loop.stop();
+		}
 	});
 
 	it('fails early when a declared Model Transformer is missing', async () => {

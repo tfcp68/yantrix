@@ -17,8 +17,12 @@ export type TRootReducerInput = {
   state: number | null;
 };
 
-export type TRootReducerOutput = {
-  transitioned?: boolean;
+type TReducedState = {
   state: number;
   context: TAutomataContext;
+};
+
+export type TRootReducerOutput = TReducedState & {
+  transitioned?: boolean;
+  intermediateStates?: ReadonlyArray<TReducedState>;
 };

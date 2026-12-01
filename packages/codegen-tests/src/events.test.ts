@@ -47,7 +47,7 @@ it.each([
 	[ModuleNames.PureJavaScript, 'js', true],
 	[ModuleNames.PureTypeScript, 'js', false],
 	[ModuleNames.PureTypeScript, 'js', true],
-] as const)('delivers every emit/ on state entry in %s (%s, split: %s)', async (lang, extension, split) => {
+] as const)('runs all emit/ and subscribe/ declarations in order in %s (%s, split: %s)', async (lang, extension, split) => {
 	const options = { input: templates.multipleEmits, automataName: 'Emitter', lang };
 	const fixture = `multi_emit_${lang}_${split}`;
 	let entryPath = getGeneratedFixturePath(`${fixture}_generated.${extension}`);
@@ -73,9 +73,11 @@ it.each([
 	bus.dispatch({ event: begin, meta: {} });
 	await bus.whenIdle?.();
 	expect(machines.emitter.state).toBe(mod.statesDictionary.Active);
+	const cycle = machines.emitter.currentCycle;
 	bus.dispatch({ event: finish, meta: {} });
 	await bus.whenIdle?.();
-	expect(machines.emitter.state).toBe(mod.statesDictionary.Done);
+	expect(machines.emitter.state).toBe(mod.statesDictionary.Archived);
+	expect(machines.emitter.currentCycle).toBe(cycle + 2);
 	expect(seen).toEqual([
 		[First, { value: 0, expires: 'never' }],
 		[Second, { value: 'second' }],

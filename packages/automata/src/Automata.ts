@@ -272,7 +272,16 @@ export function createAutomata<
 				if (!result || !this.validateState(result.state))
 					throw new Error(`Invalid Reduced State: ${result}`);
 				const next = { state: result.state, context: result.context };
-				if (result.transitioned !== false) transitions?.push(next);
+				if (result.transitioned !== false) {
+					if (result.intermediateStates) {
+						for (const intermediate of result.intermediateStates) {
+							if (!this.validateState(intermediate.state))
+								throw new Error(`Invalid intermediate State: ${intermediate.state}`);
+							transitions?.push(intermediate);
+						}
+					}
+					transitions?.push(next);
+				}
 				return next;
 			}
 

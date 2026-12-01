@@ -37,7 +37,7 @@ export function create<%~ it.className %>() {
     };
   };
 
-  const _transition = ({ state, context }, { action, payload }) => {
+  const _transition = ({ state, context }, { action, payload }, transitions) => {
     if (payload === null) return;
     if (!(state in actionToStateFromStateDict)) throw new Error("Invalid state, maybe machine isn't running.");
     if (!(action in actionToStateFromStateDict[state])) return;
@@ -46,6 +46,7 @@ export function create<%~ it.className %>() {
     while (byPassedStates.has(localCtx.state)) {
       const next = _getNew(<%~ it.byPassActionValue %>, localCtx.state, localCtx.context, {});
       if (!next) break;
+      transitions.push(localCtx);
       localCtx = next;
     }
     incrementEpoch();
@@ -56,7 +57,7 @@ export function create<%~ it.className %>() {
     let snapshot = { state: _state, context: _context };
     const transitions = [];
     for (const action of actions) {
-      const next = _transition(snapshot, action);
+      const next = _transition(snapshot, action, transitions);
       if (next) {
         snapshot = next;
         transitions.push(next);

@@ -204,14 +204,17 @@ A created `FSM` will have this `State` at initialization. A diagram can't have m
 
 ### +ByPass
 
-A bypassed `State` automatically propagates the acquired `Action` to the next `State`, if such connection exists in the
-diagram. The attached `Reducers` are run beforehand, and then the reducers of the outbound `State` are run next.
+`+ByPass` changes only how the next transition starts. When the `FSM` enters a `+ByPass` `State`, it performs the same
+entry behavior as for any other `State`. It then attempts the outgoing `[-]` transition automatically, without waiting
+for another `Action`.
 
-**WARNING:** `Payload` is not propagated through `ByPass` nodes and must be consumed in them.
+For `A -> B -> C` with `+ByPass` on B, B's `Reducer` runs and B's `emit/` and supported `effect/` declarations use B's
+updated `Context`. C then does the same with its own `Context`. The `FSM` installs C before publishing the batch,
+with B's `Events` followed by C's. The `Event Bus` delivers them in its configured FIFO or LIFO order.
 
-This is the same as emitting an `Event` and subscribing to it at the same time, except for this is shorter and must be
-used whenever a control `State` must be switched through without any information getting out of the `FSM`. Also note,
-that a `+ByPass` `State` can have any number of incoming transitions, but only one outgoing, which is not an `Action`, but is rather coded with `[-]` label:
+B receives the incoming `Action Payload`. The automatic transition to C receives an empty `Action Payload`.
+
+A `+ByPass` `State` can have any number of incoming transitions and one outgoing transition labeled `[-]`.
 
 ```mermaid
 stateDiagram-v2

@@ -988,8 +988,8 @@ for token in ('abc', '', None):
 	});
 });
 
-describeExec('python codegen - multiple emit declarations', () => {
-	it('delivers each declaration in order with its own metadata', async () => {
+describeExec('python codegen - multiple emit and subscribe declarations', () => {
+	it('runs every declaration in order and preserves each emission\'s metadata', async () => {
 		await generateAndSave({ input: templates.multipleEmits, automataName: 'Emitter', lang: ModuleNames.Python }, 'py_multi_emit');
 		const script = `
 from py_multi_emit_generated import create_event_bus, create_emitter, event_dictionary, states_dictionary
@@ -1006,8 +1006,10 @@ adapter.add_event_emitter(states_dictionary['Active'], runtime)
 bus.dispatch({'event': event_dictionary['begin'], 'meta': {}})
 assert machine['state']() == states_dictionary['Active']
 assert adapter.handle_transition(machine['get_context']())[-1]['meta'] == {'value': 'late'}
+cycle = machine['current_cycle']()
 bus.dispatch({'event': event_dictionary['finish'], 'meta': {}})
-assert machine['state']() == states_dictionary['Done']
+assert machine['state']() == states_dictionary['Archived']
+assert machine['current_cycle']() == cycle + 2
 assert seen == [
     ('First', {'value': 0, 'expires': 'never'}),
     ('Second', {'value': 'second'}),
