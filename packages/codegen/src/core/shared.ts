@@ -46,14 +46,14 @@ export function fillDictionaries(
 
 	// fill action dictionary
 	if (actionDictionary) {
-		for (const state of diagram.states) {
-			for (const path of state.actionsPath.map(p => p.action)) {
-				const firstAction = path[0]!;
-				const isUniqueAction = actionDictionary.getActionValues({ keys: [firstAction] })[0] === null;
-				if (!isUniqueAction) {
-					continue;
-				}
-				actionDictionary.addActions({ keys: [firstAction] });
+		const keys = new Set(diagram.states.flatMap(state => state.actionsPath.map(path => path.action[0]!)));
+		// A choice with no outgoing edges has no path to a destination state.
+		for (const actions of Object.values(diagram.actionChains)) {
+			for (const name of Object.keys(actions)) keys.add(name);
+		}
+		for (const name of keys) {
+			if (actionDictionary.getActionValues({ keys: [name] })[0] === null) {
+				actionDictionary.addActions({ keys: [name] });
 			}
 		}
 	}
@@ -132,6 +132,6 @@ export function getStatesByPass(diagram: TStateDiagramMatrixIncludeNotes, stateD
  */
 export const pathRecord = {
 	constant: 'constant',
-	context: 'prevContext',
+	context: '_prevContext',
 	payload: '_payload',
 };

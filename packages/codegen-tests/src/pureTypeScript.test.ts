@@ -10,7 +10,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 const generatedDir = path.resolve(dirname, 'fixtures/generated');
 
 const trafficInput = `stateDiagram-v2
-	[*] --> Off: Reset (initialCounter=0)
+	[*] --> Off: Reset (initialCounter)
 	Off --> Red: Switch
 	Red --> RedYellow: Switch
 	RedYellow --> Green: Switch
@@ -216,7 +216,7 @@ const [, machines, cleanup] = createEventBus('mixed', {
 expectTypeOf(machines.machine).toEqualTypeOf<typeof machine>();
 expectTypeOf(machines.idle.name).toEqualTypeOf<string>();
 cleanup();
-function checkInvalidFactory() {
+export function checkInvalidFactory() {
 	// @ts-expect-error A machine with an adapter must implement the emission subscription.
 	createEventBus('invalid', { invalid: () => ({ eventAdapter: machine.eventAdapter, dispatch: machine.dispatch }) });
 	// @ts-expect-error An emit-only subscription must also return an unsubscribe function.

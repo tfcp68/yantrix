@@ -24,7 +24,7 @@ Save this diagram as `schemas/traffic-light.mermaid`.
 
 ```mermaid
 stateDiagram-v2
-	[*] --> Off: Reset (initialCounter=0)
+	[*] --> Off: Reset (initialCounter)
 	Off --> Red: Switch
 	Red --> RedYellow: Switch
 	RedYellow --> Green: Switch
@@ -105,7 +105,7 @@ The action type combines the slice name and the diagram's case-sensitive action 
 
 | Value | Identifies | Example |
 | --- | --- | --- |
-| `TrafficLight.id` | The generated class. Instances of this generation share the value. Regenerating code can change its timestamp suffix. | `TrafficLight_<generation timestamp>` |
+| `TrafficLight.id` | The generated class name. Instances share this value across regenerations. | `TrafficLight` |
 | `new TrafficLight().correlationId` | One machine instance. Constructing a second traffic light gives it a separate key. | Used by the [React integration](199_react.html) to locate the instance. |
 | `signals.name` | The Redux action prefix, defaulting to the slice machine's `correlationId`. | An explicit `intersection` produces `intersection/Switch` and `intersection/Reset`. |
 

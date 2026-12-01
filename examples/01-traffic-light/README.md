@@ -55,7 +55,7 @@ For more information on how the example works, refer to the documentation.
 
 ```mermaid
 stateDiagram-v2
-	[*] --> Off: Reset (initialCounter=0)
+	[*] --> Off: Reset (initialCounter)
 	Off --> Red: Switch
 	Red --> RedYellow: Switch
 	RedYellow --> Green: Switch

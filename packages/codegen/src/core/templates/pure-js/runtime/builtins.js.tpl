@@ -27,6 +27,12 @@ const errorTypes = {
 function invalid(errorKey, extra) {
   throw new (errorTypes[errorKey] ?? TypeError)(ERRORS[errorKey] + (extra ? `: ${extra}` : ""));
 }
+function toBinary(value) {
+  if (value == null) return false;
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number" && Number.isFinite(value)) return value >= 0.5;
+  return invalid("INVALID_BINARY_ARGUMENT");
+}
 function isCollection(value) {
   return Array.isArray(value) && value.every(
     (it) => it != null && (typeof it === "object" || typeof it === "function")
@@ -56,6 +62,9 @@ function _sampleSize(arr, n) {
   return a.slice(0, size);
 }
 const _copyContainer = (c) => Array.isArray(c) ? [...c] : { ...c };
+function isMergeable(value) {
+  return value != null && typeof value === "object" && !Array.isArray(value);
+}
 const _setIn = (c, ps, i, val) => {
   const k = ps[i];
   const r = _copyContainer(c);
@@ -253,37 +262,12 @@ function waitForState(automata, expectedState, timeoutMs = 500, tickMs = 0) {
   });
 }
 __name(waitForState, "waitForState");
-function random(min2, max2) {
-  if (typeof min2 === "number" && typeof max2 === "number") return Math.floor(Math.random() * (max2 - min2) + min2);
-  else return Math.round(Math.random());
-}
-function weightedRandom(object) {
-  const objectKeys = Object.keys(object);
-  const objectWeights = Object.values(object);
-  if (objectKeys.length === 0) throw new Error("Weighted random object is empty");
-  for (const value of objectWeights) {
-    if (!Number.isInteger(value)) throw new Error("Weighted random object contains non-integer values");
-    else if (value <= 0) throw new Error("Weighted random object contains values of 0 or less");
-  }
-  const weightsSum = objectWeights.reduce((acc, weight) => acc + weight, 0);
-  const cumulativeWeights = [];
-  let cumulativeWeight = 0;
-  for (let index = 0; index < objectWeights.length; index++) {
-    cumulativeWeight += objectWeights[index] / weightsSum;
-    cumulativeWeights.push(cumulativeWeight);
-  }
-  const randomNumber = Math.random();
-  for (let i = 0; i < cumulativeWeights.length; i++) {
-    if (cumulativeWeights[i] >= randomNumber) return objectKeys[i];
-  }
-  throw new Error("Unexpected error, could not get weighted random value");
-}
 
 const builtInFunctions = {};
 
 // @@begin: if
 function _if(condition, trueValue, falseValue) {
-  return condition ? trueValue ?? condition : falseValue ?? null;
+  return toBinary(condition) ? trueValue ?? condition : falseValue ?? null;
 }
 builtInFunctions['if'] = _if;
 // @@end: if
@@ -292,11 +276,8 @@ const _case = (...args) => {
   if (!args?.length || args.length % 2 === 0)
     return invalid("INVALID_ARGUMENTS");
   const defaultValue = args[args.length - 1] ?? null;
-  for (let i = 0; i < args.length - 1; i++) {
-    if (i % 2 === 0 && typeof args[i] !== "boolean") {
-      return invalid("INVALID_BINARY_ARGUMENT");
-    }
-    if (args[i] === true) {
+  for (let i = 0; i < args.length - 1; i += 2) {
+    if (toBinary(args[i])) {
       if (typeof args[i + 1] === "undefined")
         return invalid("INDEX_OUT_OF_RANGE");
       return args[i + 1];
@@ -415,6 +396,13 @@ function isPositive(value) {
 }
 builtInFunctions['isPositive'] = isPositive;
 // @@end: isPositive
+// @@begin: isZero
+function isZero(value) {
+  if (!Number.isFinite(value)) return invalid("INVALID_NUMERIC_ARGUMENT");
+  return value === 0;
+}
+builtInFunctions['isZero'] = isZero;
+// @@end: isZero
 // @@begin: contains
 function contains(container, value) {
   switch (true) {
@@ -450,6 +438,37 @@ builtInFunctions['has'] = has;
 const isNull = (v) => v === null;
 builtInFunctions['isNull'] = isNull;
 // @@end: isNull
+// @@begin: random
+function random(min2, max2) {
+  if (typeof min2 === "number" && typeof max2 === "number") return Math.floor(Math.random() * (max2 - min2) + min2);
+  else return Math.round(Math.random());
+}
+builtInFunctions['random'] = random;
+// @@end: random
+// @@begin: weightedRandom
+function weightedRandom(object) {
+  const objectKeys = Object.keys(object);
+  const objectWeights = Object.values(object);
+  if (objectKeys.length === 0) throw new Error("Weighted random object is empty");
+  for (const value of objectWeights) {
+    if (!Number.isInteger(value)) throw new Error("Weighted random object contains non-integer values");
+    else if (value <= 0) throw new Error("Weighted random object contains values of 0 or less");
+  }
+  const weightsSum = objectWeights.reduce((acc, weight) => acc + weight, 0);
+  const cumulativeWeights = [];
+  let cumulativeWeight = 0;
+  for (let index = 0; index < objectWeights.length; index++) {
+    cumulativeWeight += objectWeights[index] / weightsSum;
+    cumulativeWeights.push(cumulativeWeight);
+  }
+  const randomNumber = Math.random();
+  for (let i = 0; i < cumulativeWeights.length; i++) {
+    if (cumulativeWeights[i] >= randomNumber) return objectKeys[i];
+  }
+  throw new Error("Unexpected error, could not get weighted random value");
+}
+builtInFunctions['weightedRandom'] = weightedRandom;
+// @@end: weightedRandom
 // @@begin: len
 function len(iterable) {
   return isIterable(iterable) ? iterable.length : 0;
@@ -500,6 +519,14 @@ function sample(iterable, n) {
 }
 builtInFunctions['sample'] = sample;
 // @@end: sample
+// @@begin: first
+const first = (list) => Array.isArray(list) ? list[0] ?? null : null;
+builtInFunctions['first'] = first;
+// @@end: first
+// @@begin: last
+const last = (list) => Array.isArray(list) ? list[list.length - 1] ?? null : null;
+builtInFunctions['last'] = last;
+// @@end: last
 // @@begin: left
 const left = (arr, n) => arr?.length ? arr.slice(0, n === void 0 ? 1 : Math.max(0, n)) : [];
 builtInFunctions['left'] = left;
@@ -573,18 +600,17 @@ const keys = (o) => o == null ? [] : Object.keys(o);
 builtInFunctions['keys'] = keys;
 // @@end: keys
 // @@begin: merge
-const merge = (obj, ...sources) => {
-  function _merge(target, src) {
-    if (!src) return;
-    for (const k of Object.keys(src)) {
-      if (src[k] != null && typeof src[k] === "object" && !Array.isArray(src[k]) && target[k] != null && typeof target[k] === "object" && !Array.isArray(target[k]))
-        _merge(target[k], src[k]);
-      else target[k] = src[k];
+function merge(obj, ...sources) {
+  const result = _copyContainer(obj);
+  for (const source of sources) {
+    for (const [key, incoming] of Object.entries(source ?? {})) {
+      const current = Object.hasOwn(result, key) ? result[key] : void 0;
+      const value = isMergeable(current) && isMergeable(incoming) ? merge(current, incoming) : incoming;
+      Object.defineProperty(result, key, { value, writable: true, enumerable: true, configurable: true });
     }
   }
-  sources.forEach((s) => _merge(obj, s));
-  return obj;
-};
+  return result;
+}
 builtInFunctions['merge'] = merge;
 // @@end: merge
 // @@begin: omit

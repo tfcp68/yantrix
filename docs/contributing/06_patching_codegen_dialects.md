@@ -109,27 +109,27 @@ templates:
 Reducer functions in generated code always have this signature:
 
 ```ts
-stateValue: (prevContext, _payload, _functionDictionary, _automata) => { ... }
+stateValue: (_prevContext, _payload, _functionDictionary, _automata) => { ... }
 ```
 
-`_functionDictionary`, `_payload`, and `_automata` carry `_` prefix because they are always
-unused in the body. Reducer bodies call the **module-level** `functionDictionary` (declared at
-file scope), not the parameter. The parameter exists only to satisfy the `TReducerFn` signature.
+The four parameters use the `_` prefix because a given reducer can leave any of them unused.
+Context and payload expressions read `_prevContext` and `_payload`. Lifecycle expressions can read `_automata`.
+The reducer keeps `_functionDictionary` to satisfy the `TReducerFn` signature.
 
-If you add an expression template that calls a function, use `functionDictionary.get(...)`,
-not `_functionDictionary.get(...)`. This applies to `getDefaultContext`, fork predicates, and all
-reducer bodies.
+Expression templates that call a function use the module-level `functionDictionary.get(...)`.
+This applies to `getDefaultContext`, fork predicates, and reducer bodies.
 
-`pathRecord['payload']` in `packages/codegen/src/core/shared.ts` is `'_payload'`. Expression
-templates that reference payload fields emit `_payload.key`, matching the generated parameter name.
+In `packages/codegen/src/core/shared.ts`, `pathRecord.context` is `'_prevContext'` and `pathRecord.payload`
+is `'_payload'`. Expression templates read `_prevContext.key` and `_payload.key` using bracket notation in the
+generated code, for example `_prevContext['key']` and `_payload['key']`.
 
 ---
 
 ## withPredicate and _forkPredicates
 
 `_forkPredicates` is only generated when at least one transition has `withPredicate: true`.
-In `it.dictionaries.actionToStateFromState`, `withPredicate` is `true` only when an action
-from a given state can lead to 2 or more different destination states (a fork).
+A generated JS/TS predicate takes `(_prevContext, _payload)`. An action with a guard may need a predicate
+even with one possible destination, since the guard can leave the machine in its current state.
 
 Most example FSMs have deterministic transitions (`withPredicate: false` everywhere), so
 `_forkPredicates` must not be emitted for them. `js/shared/forks/module.eta` guards this with:

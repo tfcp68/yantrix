@@ -2,7 +2,7 @@
 	"$schema": "https://json.schemastore.org/package.json",
 	"name": "@yantrix/storage",
 	"type": "module",
-	"version": "0.6.0",
+	"version": "0.7.0",
 	"description": "Storage connectors for Yantrix",
 	"contributors": [
 		"Alexander Uskov <https://github.com/octaharon>",

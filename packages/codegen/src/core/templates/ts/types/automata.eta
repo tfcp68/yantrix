@@ -8,7 +8,6 @@ export type TReducerPayload = Exclude<TAutomataPayload, null>;
 export type TPredicate = (
   context: TAutomataContext,
   payload: TReducerPayload,
-  functionDictionary: FunctionDictionary,
 ) => number | null;
 
 export type TTransition = {

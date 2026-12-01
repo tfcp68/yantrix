@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { ModuleNames } from '@yantrix/codegen';
-import ts from 'typescript';
-import { expect, it } from 'vitest';
+import { it } from 'vitest';
+import { checkConsumerTypes } from './fixtures/guideDiagrams';
 import { generateAndSave, saveFile } from './fixtures/utils';
 
 it('accepts read-only model snapshots in both generated factories and checks the event key', async () => {
@@ -37,13 +37,5 @@ it('accepts read-only model snapshots in both generated factories and checks the
 		createSaveFlowSlice<TModel>({ itemSaved: keepTags, reset: keepTags });
 	`, 'ts');
 	const consumer = fileURLToPath(new URL('./fixtures/generated/effect_consumer_generated.ts', import.meta.url));
-	const program = ts.createProgram([consumer], {
-		module: ts.ModuleKind.NodeNext,
-		target: ts.ScriptTarget.ES2022,
-		strict: true,
-		noUncheckedIndexedAccess: true,
-		skipLibCheck: true,
-		noEmit: true,
-	});
-	expect(ts.getPreEmitDiagnostics(program).map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n'))).toEqual([]);
+	checkConsumerTypes([consumer], 'effect consumer');
 }, 20000);

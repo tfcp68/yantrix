@@ -2,6 +2,8 @@
 
 ## Table of Contents
 
+- [v0.7.0](#v070)
+  - [Breaking changes](#breaking-changes-in-070)
 - [v0.6.0](#v060)
   - [Breaking changes](#breaking-changes-in-060)
 - [v0.5.1](#v051)
@@ -47,6 +49,35 @@
   - [Other Changes](#other-changes)
 - [v0.0.2](#v002)
 - [v0.0.1](#v001)
+
+---
+
+## v0.7.0
+
+### Breaking changes in 0.7.0
+
+Updating the packages changes class JavaScript and TypeScript machines without regeneration:
+`if` and `case` use the Binary rules, `merge` returns a new object, and `first`, `last`, `isZero`,
+`random` and `weightedRandom` become built-ins. A machine generated earlier that declares a
+`define/` or `inject/` function with one of these names throws when its module loads.
+Rename the function and regenerate before updating. Pure JavaScript, pure TypeScript and
+Python machines change only when regenerated.
+
+Code that relied on `merge` mutating its first argument must use its return value.
+
+`if`, `case` and fork guards now follow the [Binary rules](docs/syntax/120_values_and_constants.md#binary). Finite numbers at or above `0.5` select the true branch. Booleans retain their value, and null or a missing value selects the false branch. `NaN`, `+Infinity` and `-Infinity` raise a Binary argument error.
+Previously JS/TS `if` used JavaScript truthiness, `case` required booleans and fork guards matched only `true`. Python `if` and fork guards used Python truthiness, and `case` treated only booleans as scalar conditions. Regenerate machines to update their guards. Where every nonzero number should match, use `not(isEqual($value, 0))`. For strings or collections use an explicit comparison or membership predicate.
+
+Regenerating a diagram can change which branch a `Fork` takes when more than one condition matches. Conditions are
+checked in diagram order with the default path last, as documented. Previously the parser ordered them alphabetically.
+
+When a nested `Fork` matches no branch and has no default, the `Action` stops without a transition.
+Previously evaluation fell through to later branches of the enclosing `Fork`. Conditions on a `Fork`
+or guarded transition whose paths all lead to one `State` are now evaluated. Previously they were ignored.
+
+Regenerated JavaScript and TypeScript classes use `className` as their static `id`. Applications that persist class IDs should migrate timestamp-suffixed keys to the configured class name. Use distinct class names for machines registered by class ID.
+
+`@yantrix/core` and `@yantrix/cli` now require Node.js 22 or later, matching their runtime dependencies.
 
 ---
 

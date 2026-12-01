@@ -147,8 +147,8 @@ function createLibrary(order: TEventBusOrder = 'fifo') {
 		coreLoop.getBus().dispatch({ event: loanDeskEvents.checkoutRequested, meta: { memberId } });
 	}
 
-	const catalog = catalogSlice.getMachines().Catalog;
-	const loanDesk = loanDeskSlice.getMachines().LoanDesk;
+	const catalog = catalogSlice.getMachines()['Catalog'];
+	const loanDesk = loanDeskSlice.getMachines()['LoanDesk'];
 	return { coreLoop, modelStore, catalog, loanDesk, restock, requestCheckout };
 }
 ```

@@ -10,11 +10,11 @@ import {
 	ModelStore,
 	NamedDataDestination,
 	StorageSyncLoop,
-	TAutomataEventMetaType,
-	TEventBusOrder,
-	TStorageBinding,
+	type TAutomataEventMetaType,
+	type TEventBusOrder,
+	type TStorageBinding,
 } from '@yantrix/core';
-import { IKeyValueStorage, LocalStorageAdapter } from '@yantrix/storage';
+import { type IKeyValueStorage, LocalStorageAdapter } from '@yantrix/storage';
 import { expect, onTestFinished, vi } from 'vitest';
 import * as catalog from './Catalog.js';
 import * as desk from './LoanDesk.js';
@@ -77,8 +77,8 @@ async function startLibrary(order: TEventBusOrder, backend: IKeyValueStorage, se
 		state: catalog.statesDictionary.Ready,
 		context: { available: store.get().ledger.available },
 	});
-	const catalogHandler = vi.spyOn(catalogSlice.getMachines().Catalog!.eventAdapter!, 'handleEvent');
-	const deskHandler = vi.spyOn(loanDeskSlice.getMachines().LoanDesk!.eventAdapter!, 'handleEvent');
+	const catalogHandler = vi.spyOn(catalogSlice.getMachines()[catalog.Catalog.id]!.eventAdapter!, 'handleEvent');
+	const deskHandler = vi.spyOn(loanDeskSlice.getMachines()[desk.LoanDesk.id]!.eventAdapter!, 'handleEvent');
 	const delivered: TAutomataEventMetaType<TEvent, TMeta>[] = [];
 	for (const id of Object.values(events)) {
 		bus.subscribe(id, (event) => {

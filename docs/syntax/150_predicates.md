@@ -116,7 +116,8 @@ Most elementary logic is builtin into Yantrix, i.e. those functions can be used 
 | `isLess`           | (**Number**, **Number**) => **Binary** |   Two numbers   | truthy if the first number1 < number2                                 |
 | `isLessOrEqual`    | (**Number**, **Number**) => **Binary** |   Two numbers   | truthy if the first number1 <= number2                                |
 | `isNegative`       |       (**Number**) => **Binary**       | A numeric value | truthy if the number is less than 0                                   |
-| `isPositive`       |       (**Number**) => **Binary**       | A numeric value | truthy if the number is greater or equal to 0                         |
+| `isPositive`       |       (**Number**) => **Binary**       | A numeric value | truthy if the number is greater than 0                         |
+| `isZero`           | (**Number**) => **Binary** | A finite number | true for zero, including negative zero. Available in JS/TS and their pure dialects. |
 
 ## Built-Ins: Lookup Predicates
 

@@ -3,27 +3,14 @@ import { fileURLToPath } from 'node:url';
 import { generateAutomataFiles, generateAutomataFromStateDiagram, ModuleNames } from '@yantrix/codegen';
 import { AutomataEventAdapter, CoreLoop, EffectScheduler, EventDictionary, ModelStore } from '@yantrix/core';
 import { createStateDiagram, parseStateDiagram } from '@yantrix/mermaid-parser';
-import ts from 'typescript';
 import { expect, it } from 'vitest';
+import { checkConsumerTypes } from './fixtures/guideDiagrams';
 import { generateAndSave, generateAutomata, saveFile } from './fixtures/utils';
 
 const generated = fileURLToPath(new URL('./fixtures/generated', import.meta.url));
 
 function checkConsumer(file: string) {
-	const program = ts.createProgram([path.join(generated, file)], {
-		module: ts.ModuleKind.NodeNext,
-		target: ts.ScriptTarget.ES2022,
-		types: ['node'],
-		strict: true,
-		noUncheckedIndexedAccess: true,
-		noEmit: true,
-	});
-	const diagnostics = ts.formatDiagnostics(ts.getPreEmitDiagnostics(program), {
-		getCanonicalFileName: name => name,
-		getCurrentDirectory: () => generated,
-		getNewLine: () => '\n',
-	});
-	expect(diagnostics).toBe('');
+	checkConsumerTypes([path.join(generated, file)], file);
 }
 
 async function generateRoutingSlice(
@@ -155,8 +142,8 @@ it('type-checks independently generated slices on a loop restricted to their com
 		first.dispatchEvent({ event: bb.startBB, meta: null });
 
 		const [, machines, cleanup] = createEventBus('routing', { first: FlowAa, second: FlowBB });
-		const observedAa: AaEvent[] = machines.first.eventAdapter!.getObservedEvents();
-		const observedBB: Array<(typeof bb)[keyof typeof bb]> = machines.second.eventAdapter!.getObservedEvents();
+		machines.first.eventAdapter!.getObservedEvents() satisfies AaEvent[];
+		machines.second.eventAdapter!.getObservedEvents() satisfies Array<(typeof bb)[keyof typeof bb]>;
 		FlowAa.hasState(new FlowAa<CommandMeta>(), 'Idle');
 		cleanup();
 
@@ -164,7 +151,7 @@ it('type-checks independently generated slices on a loop restricted to their com
 		declare const candidate: unknown;
 		const adapter = createFlowAaEventAdapter();
 		if (adapter.validateEvent(candidate)) acceptAaEvent(candidate);
-		const machine = first.getMachines().FlowAa!;
+		const machine = first.getMachines()['FlowAa']!;
 		const snapshot = machine.getContext();
 		for (const packet of adapter.handleTransition(snapshot)) acceptAaEvent(packet.event);
 		for (const packet of machine.eventAdapter!.handleTransition(snapshot)) acceptAaEvent(packet.event);
@@ -172,9 +159,9 @@ it('type-checks independently generated slices on a loop restricted to their com
 		type ExternalMeta = { 1: { amount: number } };
 		const external = new AutomataEventAdapter<1, ExternalMeta>();
 		const noEvents = new NoEvents();
-		const noIds: never[] = noEvents.eventAdapter!.getObservedEvents();
+		noEvents.eventAdapter!.getObservedEvents() satisfies never[];
 		const extended = new NoEvents(external);
-		const externalIds: 1[] = extended.eventAdapter!.getObservedEvents();
+		extended.eventAdapter!.getObservedEvents() satisfies 1[];
 		extended.setEventAdapter(external);
 		// @ts-expect-error A replacement adapter must handle the machine's external event.
 		extended.setEventAdapter(new AutomataEventAdapter<2>());

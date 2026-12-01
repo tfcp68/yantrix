@@ -51,11 +51,17 @@ and only resolve dictionary values by their corresponding key.
 ## Special types
 
 ### Binary
-A special type that is used for conditional logic. It is essentially a **Number** but is interpreted as a boolean by the following rules:
--   If the value is `Null` or unset, the `Binary` is falsy
--   If the value is 0 or less, the `Binary` is falsy
--   If the value is 1 or greater, the `Binary` is truthy
--   Otherwise, the value is rounded by mathematic rules and then is compared again
+
+`if`, `case` and fork guards accept the same **Binary** conditions in JavaScript, TypeScript, their pure dialects and Python.
+
+| Condition | Result |
+| --- | --- |
+| Boolean | Its own value |
+| `Null` or an unset value | False |
+| Finite number below `0.5` | False, including zero and all negative numbers |
+| Finite number at or above `0.5` | True |
+
+A string, collection or other value outside this domain raises an error when evaluated as a condition. For example, `0.25` selects the false branch and `0.5` selects the true branch. `case` checks the condition in each condition/value pair in order. The selected value can have any type.
 
 ### Collection
 

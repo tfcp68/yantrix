@@ -167,16 +167,21 @@ describe.each([
 	[ModuleNames.PureTypeScript, 'js'],
 	[ModuleNames.Python, 'py'],
 ] as const)('partial reducer in %s', (lang, ext) => {
-	it.skipIf(lang === ModuleNames.Python && !pythonCmd)('maps sources in order and retains every unmatched target', async () => {
-		const fixture = `partial_reducer_${lang.replaceAll('-', '_')}`;
-		await generateAndSave({ input: partialReducerDiagram, automataName: 'PartialReducer', lang }, fixture);
+	const test = it.skipIf(lang === ModuleNames.Python && !pythonCmd);
+
+	async function runSteps(
+		name: string,
+		input: string,
+		steps: { action: string; payload: Record<string, unknown> }[],
+	) {
+		const fixture = `${name}_${lang.replaceAll('-', '_')}`;
+		await generateAndSave({ input, automataName: 'ReducerProbe', lang }, fixture);
 		const file = genPath(`${fixture}_generated.${ext}`);
-		let contexts;
 		if (lang === ModuleNames.Python) {
 			const program = `
 import json, runpy, sys
 module = runpy.run_path(sys.argv[1])
-machine = module['create_partial_reducer']()
+machine = module['create_reducer_probe']()
 contexts = []
 for step in json.load(sys.stdin):
     action = module['actions_dictionary'][step['action']]
@@ -184,22 +189,57 @@ for step in json.load(sys.stdin):
     contexts.append(snapshot['context'])
 print(json.dumps(contexts))
 `;
-			contexts = JSON.parse(execFileSync(pythonCmd!, ['-B', '-c', program, file], {
-				input: JSON.stringify(partialSteps),
+			return JSON.parse(execFileSync(pythonCmd!, ['-B', '-c', program, file], {
+				input: JSON.stringify(steps),
 				encoding: 'utf8',
 				timeout: 10000,
 			}));
-		} else {
-			const mod = await import(file);
-			const machine = mod.PartialReducer ? new mod.PartialReducer() : mod.createPartialReducer();
-			contexts = partialSteps.map(({ action, payload }) =>
-				machine.dispatch({ action: mod.actionsDictionary[action], payload }).context,
-			);
 		}
+		const mod = await import(file);
+		const machine = mod.ReducerProbe ? new mod.ReducerProbe() : mod.createReducerProbe();
+		return steps.map(({ action, payload }) =>
+			machine.dispatch({ action: mod.actionsDictionary[action], payload }).context,
+		);
+	}
+
+	test('maps sources in order and retains every unmatched target', async () => {
+		const contexts = await runSteps('partial_reducer', partialReducerDiagram, partialSteps);
 		const seeded = { property1: 11, property2: 22, property3: 33, zero: 0, off: false, blank: '', priorNull: null, written: 'before' };
 		expect(contexts).toStrictEqual([
 			seeded,
 			{ ...seeded, property1: 22, property2: 33, written: 'after', firstSeen: null, withDefault: null },
+		]);
+	});
+
+	test('applies defaults at reducer reads and paired targets', async () => {
+		const diagram = `stateDiagram-v2
+[*] --> Read: Set(amount = 41)
+[*] --> Seed: Seed
+note left of Read
+  #{raw, effective} <= $amount, $amount = 3
+  #{paired = 12, unpaired = 12} <= $amount
+  #{shorthand = 12}
+end note
+note left of Seed
+  #{raw, effective, paired}
+  #{unpaired, shorthand} <= 7, 0
+end note`;
+		const contexts = await runSteps('reducer_defaults', diagram, [
+			{ action: 'Set', payload: {} },
+			{ action: 'Set', payload: { amount: null } },
+			{ action: 'Set', payload: { amount: 0 } },
+			{ action: 'Set', payload: { amount: 7 } },
+			{ action: 'Seed', payload: {} },
+			{ action: 'Set', payload: {} },
+		]);
+		const missing = { raw: null, effective: 3, paired: 12, unpaired: null, shorthand: 12 };
+		expect(contexts).toStrictEqual([
+			missing,
+			missing,
+			{ ...missing, raw: 0, effective: 0, paired: 0 },
+			{ ...missing, raw: 7, effective: 7, paired: 7 },
+			{ raw: 7, effective: 7, paired: 7, unpaired: 7, shorthand: 0 },
+			{ ...missing, unpaired: 7, shorthand: 0 },
 		]);
 	});
 });
@@ -357,4 +397,80 @@ print('ok')
 `);
 		expect(out).toBe('ok');
 	});
+});
+
+const binaryDiagram = `stateDiagram-v2
+state Route <<choice>>
+[*] --> Idle: Start
+Idle --> Route: Evaluate(value)
+Route --> Yes: coalesce($value, 0)
+Route --> No
+note right of Idle
+  +Init
+end note
+${['Yes', 'No'].map(state => `note right of ${state}
+  #{choice, matched} <= if($value,'yes','no'), case(0,'wrong',$value,'yes','no')
+end note`).join('\n')}`;
+
+const binaryCases = [
+	[true, true],
+	[false, false],
+	[0, false],
+	[1, true],
+	[-2, false],
+	[0.25, false],
+	[0.5, true],
+	[0.75, true],
+	[null, false],
+] as const;
+
+it.each([
+	[ModuleNames.JavaScript, 'js'],
+	[ModuleNames.TypeScript, 'ts'],
+	[ModuleNames.PureJavaScript, 'js'],
+	[ModuleNames.PureTypeScript, 'js'],
+] as const)('uses Binary conditions for if, case and fork guards in %s', async (lang, ext) => {
+	const fixture = `binary_${lang}`;
+	await generateAndSave({ input: binaryDiagram, automataName: 'BinaryMachine', lang }, fixture);
+	const mod = await import(genPath(`${fixture}_generated.${ext}`));
+	const create = () => mod.BinaryMachine ? new mod.BinaryMachine() : mod.createBinaryMachine();
+	for (const [value, expected] of binaryCases) {
+		const machine = create();
+		const { state, context } = machine.dispatch({ action: mod.actionsDictionary.Evaluate, payload: { value } });
+		const label = expected ? 'yes' : 'no';
+		expect(state, String(value)).toBe(mod.statesDictionary[expected ? 'Yes' : 'No']);
+		expect(context).toEqual({ choice: label, matched: label });
+	}
+	for (const value of ['1', Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+		expect(() => create().dispatch({ action: mod.actionsDictionary.Evaluate, payload: { value } })).toThrow(/valid binary/);
+	}
+});
+
+it.runIf(pythonCmd)('uses Binary conditions for if, case and fork guards in Python', async () => {
+	await generateAndSave({ input: binaryDiagram, automataName: 'BinaryMachine', lang: ModuleNames.Python }, 'binary_python');
+	const program = `
+import json, sys
+from binary_python_generated import create_binary_machine, actions_dictionary, states_dictionary, function_dictionary
+for value, expected in json.load(sys.stdin):
+    machine = create_binary_machine()
+    snapshot = machine['dispatch']({'action': actions_dictionary['Evaluate'], 'payload': {'value': value}})
+    label = 'yes' if expected else 'no'
+    assert snapshot['state'] == states_dictionary['Yes' if expected else 'No'], value
+    assert snapshot['context'] == {'choice': label, 'matched': label}, value
+for invalid in ('1', float('nan'), float('inf'), float('-inf')):
+    checks = (
+        lambda: create_binary_machine()['dispatch']({'action': actions_dictionary['Evaluate'], 'payload': {'value': invalid}}),
+        lambda: function_dictionary['_if'](invalid, 'yes', 'no'),
+        lambda: function_dictionary['_case'](invalid, 'yes', 'no'),
+    )
+    for check in checks:
+        try:
+            check()
+        except TypeError as error:
+            assert 'valid binary' in str(error)
+        else:
+            raise AssertionError(f'Expected invalid Binary {invalid!r} to raise')
+assert function_dictionary['_case']([[0.25, 'skip'], [[1, 'match']]], 'default') == 'match'
+`;
+	execFileSync(pythonCmd!, ['-c', program], { cwd: generatedDir, input: JSON.stringify(binaryCases), timeout: 10000 });
 });
