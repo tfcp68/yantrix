@@ -122,11 +122,11 @@ sequenceDiagram
     note right of JSGen: outputs code for state/action/event dictionaries and byPass sets used by the automata
 
     JSGen ->> JSGen: serializer.getDefaultContext(props)
-    note right of JSGen: generates function getDefaultContext(prevContext, _payload) based on StartState context description
+    note right of JSGen: generates function getDefaultContext(_prevContext, _payload) based on StartState context description
 
     %% Detailing the generation of reducers
     JSGen ->> JSGen: serializer.getStateReducerCode(props)
-    note right of JSGen: compiles per-state context reducers into reducer[stateId]: (prevContext, payload, fd, automata) => newContext
+    note right of JSGen: compiles per-state context reducers into reducer[stateId]: (_prevContext, _payload, _functionDictionary, _automata) => newContext
 
     loop For each state in diagram.states
         JSGen ->> JSGen: getStateToContext(state)
@@ -135,10 +135,10 @@ sequenceDiagram
         note right of JSGen: resolve numeric state id used in runtime reducer table
 
         JSGen ->> JSGen: ctx = getContextTransition({ value: stateValue, ... })
-        note right of JSGen: compute context expression for this state (either prevContext or object literal)
+        note right of JSGen: compute context expression for this state (either _prevContext or object literal)
 
 		alt diagramState.notes.contextDescription is empty
-			JSGen -->> JSGen: ctx = "prevContext"
+			JSGen -->> JSGen: ctx = "_prevContext"
 		else
 			loop For each ctx in diagramState.notes.contextDescription
 				JSGen ->> JSGen: ctxRes.push(...getContextItem({ ctx, expressions })
@@ -148,13 +148,13 @@ sequenceDiagram
 					JSGen ->> JSGen: boundItems = getBoundValues(arr, ctx.context, expressions)
 					note right of JSGen: boundItems → "key: IIFE(boundValue or fallbackExpression)"
 				else
-					note right of JSGen: items → "key: getDefaultPropertyContext(prevContext, key, maybeExpression)"
+					note right of JSGen: items → "key: getDefaultPropertyContext(_prevContext, key, maybeExpression)"
 				end
 			end
 			JSGen -->> JSGen: ctx = "{ ...ctxRes }"
 		end
 
-        JSGen -->> JSGen: add "stateValue: (prevContext, _payload, _functionDictionary, _automata) => ctx" to reducer
+        JSGen -->> JSGen: add "stateValue: (_prevContext, _payload, _functionDictionary, _automata) => ctx" to reducer
         note right of JSGen: append the constructed reducer function for this state into the reducer object source
     end
 

@@ -265,8 +265,8 @@ implementation in
 
 The `contextSerializer` is responsible for generating two main pieces of runtime code:
 
-- `const reducer = { [stateId]: (prevContext, _payload, _functionDictionary, _automata) => newContext }`
-- `const getDefaultContext = (prevContext, _payload) => { ... }`
+- `const reducer = { [stateId]: (_prevContext, _payload, _functionDictionary, _automata) => newContext }`
+- `const getDefaultContext = (_prevContext, _payload) => { ... }`
 
 These are later embedded into the generated automata class and are used at runtime to compute
 the next context for each state transition.
@@ -304,7 +304,7 @@ function getStateToContext(props) {
 			throw new Error('Invalid state');
 		}
 
-		return `${stateValue}: (prevContext, payload, functionDictionary, automata) => {
+		return `${stateValue}: (_prevContext, _payload, _functionDictionary, _automata) => {
 
       return ${getContextTransition({
 			value: stateValue,
@@ -322,20 +322,20 @@ For each logical state:
 - it looks up the numeric `stateValue` from `BasicStateDictionary` by `state.id`;
 - it then delegates to `getContextTransition(...)`, which returns a **string expression**
   representing the new context for that state:
-  - either `"prevContext"` (identity),
+  - either `"_prevContext"` (identity),
   - or an object literal string like `{ foo: ..., bar: ... }`.
 
 The result is a reducer object of the form:
 
 ```ts
 const reducer = {
-	// expression reducer: prevContext used; other params unused (body uses module-level functionDictionary)
-	1: (prevContext, _payload, _functionDictionary, _automata) => {
+	// expression reducer: _prevContext used; other params unused (body uses module-level functionDictionary)
+	1: (_prevContext, _payload, _functionDictionary, _automata) => {
 		return { /* compiled context for state 1 */ };
 	},
 	// identity reducer: all non-context params unused
-	2: (prevContext, _payload, _functionDictionary, _automata) => {
-		return prevContext;
+	2: (_prevContext, _payload, _functionDictionary, _automata) => {
+		return _prevContext;
 	},
 	// ...
 };
@@ -370,7 +370,7 @@ function getContextTransition(props) {
 		ctxRes.push(...newContext);
 	});
 
-	if (ctxRes.length === 0) return 'prevContext';
+	if (ctxRes.length === 0) return '_prevContext';
 
 	return `{${ctxRes.join(',\n\t')}}`;
 };
@@ -382,14 +382,14 @@ Steps:
 2. Find the corresponding `diagramState` in `diagram.states`.
 3. For each `ctx` in `diagramState.notes?.contextDescription`, call `getContextItem` to obtain
    a list of `"key: expression"` strings and accumulate them in `ctxRes`.
-4. If there is no context description (`ctxRes.length === 0`), return `'prevContext'` so the
+4. If there is no context description (`ctxRes.length === 0`), return `'_prevContext'` so the
    reducer becomes an identity function.
 5. Otherwise, wrap all context entries into an object literal: `` `{${ctxRes.join(',\n\t')}}` ``.
 
 The final reducer function for a state then effectively looks like:
 
 ```text
-stateValue: (prevContext, _payload, _functionDictionary, _automata) => {
+stateValue: (_prevContext, _payload, _functionDictionary, _automata) => {
   return {
     foo: (function(){ ... }()),
     bar: (function(){ ... }()),
@@ -422,9 +422,9 @@ function getContextItem(props: { ctx: TContextItem; expressions: TExpressionReco
 					expressionRecord: props.expressions,
 				});
 
-				return `${identifier}: ${expressions.serializer.getDefaultPropertyContext('prevContext', identifier, expressionValue)}`;
+				return `${identifier}: ${expressions.serializer.getDefaultPropertyContext('_prevContext', identifier, expressionValue)}`;
 			} else {
-				return `${identifier}: ${expressions.serializer.getDefaultPropertyContext('prevContext', identifier)}`;
+				return `${identifier}: ${expressions.serializer.getDefaultPropertyContext('_prevContext', identifier)}`;
 			}
 		});
 	}
@@ -449,9 +449,9 @@ There are two major branches:
 2. **No reducer in `ctx`:**
    - For each `keyItem` in `context`:
      - If it has an expression, `getExpressionValue` turns it into a JS snippet and
-       `getDefaultPropertyContext` generates code that prefers `prevContext[identifier]`
+       `getDefaultPropertyContext` generates code that prefers `_prevContext[identifier]`
        but falls back to the expression value.
-     - If there is no expression, the value is fully taken from `prevContext[identifier]`.
+     - If there is no expression, the value is fully taken from `_prevContext[identifier]`.
 
 ### 4. `mapReducerItems`: compiling reducer rows
 
@@ -595,15 +595,15 @@ function getDefaultContext(props) {
 			value: state,
 		});
 
-		return `const getDefaultContext = (prevContext, _payload) => {
+		return `const getDefaultContext = (_prevContext, _payload) => {
       const ctx = ${ctx}
-      return  Object.assign({}, prevContext, ctx);
+      return  Object.assign({}, _prevContext, ctx);
     }
     `;
 	}
 
-	return `const getDefaultContext = (prevContext, payload) => {
-    return prevContext
+	return `const getDefaultContext = (_prevContext, _payload) => {
+    return _prevContext
   }`;
 }
 ```

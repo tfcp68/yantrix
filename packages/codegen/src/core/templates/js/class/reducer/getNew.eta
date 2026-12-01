@@ -19,7 +19,7 @@ const getNew = (
   const contextWithInitial = getDefaultContext(localContext, localPayload);
 
   if (actionMove.predicate != null) {
-    const resolvedPredicateValue = actionMove.predicate(contextWithInitial, localPayload, functionDictionary);
+    const resolvedPredicateValue = actionMove.predicate(contextWithInitial, localPayload);
     if (resolvedPredicateValue == null) return;
     newStateObject.state = resolvedPredicateValue;
   }
