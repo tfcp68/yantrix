@@ -122,9 +122,8 @@ export abstract class AbstractAgnosticDataDestination<
 	 * @returns This destination instance
 	 */
 	async _consumeNextRequest() {
-		if (this.#_requestQueue.length && this.isActive()) {
+		while (this.#_requestQueue.length && this.isActive()) {
 			await this._sendDataPacket();
-			this._consumeNextRequest();
 		}
 		return this;
 	}
@@ -137,7 +136,8 @@ export abstract class AbstractAgnosticDataDestination<
 		this.#active = true;
 		this.#currentCycle = 0;
 		this.#epoch++;
-		this._consumeNextRequest();
+		// start is synchronous. requestEmitter exposes each completed packet.
+		void this._consumeNextRequest();
 		return this;
 	}
 
@@ -308,7 +308,7 @@ export function createDataDestinationAdapter<
 				for (const selector of selectors) {
 					const packet = selector(event, model);
 					if (packet) {
-						this.send(packet);
+						void this.send(packet);
 						packets.push(packet);
 					}
 				};

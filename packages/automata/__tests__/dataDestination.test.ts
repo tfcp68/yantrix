@@ -8,13 +8,11 @@ describe('dataDestination', () => {
 	const sampleId = uniqId();
 	const sampleValue = Math.random();
 	const sampleResolver = vitest.fn((_t: Record<string, any>) => Promise.resolve(sampleValue));
-	let setResolver: (t: Record<string, any>) => Promise<any>;
-	let resolverCallback: any;
+	let setResolver: (resolver: NonNullable<BasicDataDestination['_resolver']>) => void;
 	const afterInitSpy = vitest.fn((id, setResolverCallback) => {
 		expect(id).toBe(sampleId);
 		expect(setResolverCallback).toBeTypeOf('function');
 		setResolver = setResolverCallback;
-		resolverCallback = setResolverCallback;
 	});
 
 	beforeEach(() => {
@@ -36,7 +34,7 @@ describe('dataDestination', () => {
 		it('should call afterInit with correct arguments', () => {
 			expect(afterInitSpy).toHaveBeenCalledWith(
 				sampleId,
-				resolverCallback,
+				setResolver,
 			);
 		});
 
@@ -120,7 +118,7 @@ describe('dataDestination', () => {
 			customInstance.stop();
 
 			// Send packets before starting the instance
-			packets.forEach(async packet => await customInstance.send(packet));
+			await Promise.all(packets.map(packet => customInstance.send(packet)));
 
 			// Start the instance
 			customInstance.start();
