@@ -52,6 +52,9 @@
 
 ## v0.6.0
 
+Python modules expose `ModelStore`, `EffectScheduler`, and `when_model` for batched, conditional effects.
+Stores support opt-in snapshot freezing and JSON validation. Multi-file output shares these helpers through `_yantrix_effects.py`.
+
 ### Breaking changes in 0.6.0
 
 Regenerating a diagram with `emit/` or a supported `effect/` on a `+ByPass` `State` now publishes those `Events`.

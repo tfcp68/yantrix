@@ -28,7 +28,7 @@ import {
 	StringLiteral,
 } from '@yantrix/yantrix-parser';
 import { ByPassAction, MAX_BYPASS_STEPS } from '../../constants.js';
-import { ICodegen, TConstants, TExpressionRecord, TGetCodeOptionsMap, TModuleParams, TStateDiagramMatrixIncludeNotes } from '../../types/common.js';
+import { ICodegen, TCodegenFiles, TConstants, TExpressionRecord, TGetCodeOptionsMap, TModuleParams, TStateDiagramMatrixIncludeNotes } from '../../types/common.js';
 import { eta, etaViewsPath } from '../eta.js';
 import { assertListenerFields } from '../eventFields.js';
 import { fillDictionaries, getStatesByPass, getUnassignedContextKeys, resolveEventBusOrder } from '../shared.js';
@@ -549,10 +549,25 @@ export class PythonCodegen implements ICodegen<typeof ModuleNames.Python> {
 		};
 	}
 
-	public getCode(options: TGetCodeOptionsMap[typeof ModuleNames.Python]): string {
-		const it = this.buildTemplateModel(options.className, options.eventBusOrder);
+	private renderModule(options: TGetCodeOptionsMap[typeof ModuleNames.Python], sharedEffects: boolean): string {
+		const it = { ...this.buildTemplateModel(options.className, options.eventBusOrder), sharedEffects };
 		const rendered = eta.render('python/module.eta', it);
 		if (rendered == null) throw new Error('Eta render returned null/undefined for python/module');
 		return rendered;
+	}
+
+	public getCode(options: TGetCodeOptionsMap[typeof ModuleNames.Python]): string {
+		return this.renderModule(options, false);
+	}
+
+	public getFiles(options: TGetCodeOptionsMap[typeof ModuleNames.Python]): TCodegenFiles {
+		if (options.className.toLowerCase() === '_yantrix_effects')
+			throw new Error('Python machine name conflicts with the generated _yantrix_effects.py runtime');
+		const effects = eta.render('python/runtime/effects.eta', {});
+		if (effects == null) throw new Error('Eta render returned null/undefined for python/runtime/effects');
+		return {
+			[`${options.className}.py`]: this.renderModule(options, true),
+			'_yantrix_effects.py': effects.trimStart(),
+		};
 	}
 }
