@@ -44,8 +44,14 @@ The reducer maps source values to target properties in order. With two source va
 For an incoming context of `{ property1: 11, property2: 22, property3: 33 }`, the new context is
 `{ property1: 22, property2: 33, property3: 33 }`. The unpaired target `property3` keeps its previous value.
 If the incoming context has no `property3`, the new context includes it with `Null` (`null` in class and pure
-JavaScript/TypeScript, `None` in Python). A target default applies only to a paired source. To use 4 when
-`property3` is missing, supply a third source, `#property3 = 4`.
+JavaScript/TypeScript, `None` in Python).
+
+With an explicit `<=`, a target default applies when its paired source evaluates to `Null`. Writing the third target
+above as `property3 = 4` still leaves it unpaired, so it keeps the incoming value,
+including a previous `Null`. To use 4 for a missing or `Null` value, supply a third source, `#property3 = 4`.
+
+The shorthand `#{property3 = 4}` reads the incoming `property3` itself. It is equivalent to
+`#{property3} <= #property3 = 4` and preserves an incoming 0.
 
 ```
 #{ property1, property2, property3 } <= $payloadA, $payloadB, $payloadC
