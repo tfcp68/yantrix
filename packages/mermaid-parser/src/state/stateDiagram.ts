@@ -438,68 +438,52 @@ function checkValidStates(states: TDiagramStatesArray) {
 	this structure binds action paths with the exact state that the automata should transition to,
 	when every single segment in the chain resolves to TRUE
 */
-function getReachableChoices(
-	sourceState: string,
-	stateDiagramStructure: TStateDiagramStructure,
-	choicesId: string[],
-): Set<string> {
-	const reachable = new Set<string>();
-	const queue = [sourceState];
-	while (queue.length > 0) {
-		const current = queue.shift()!;
-		for (const action of stateDiagramStructure.actions) {
-			if (action.from === current && choicesId.includes(action.to) && !reachable.has(action.to)) {
-				reachable.add(action.to);
-				queue.push(action.to);
-			}
+function createActionChains(structure: TStateDiagramStructure): TDiagramActionChains {
+	const outgoing = new Map<string, TActionWithParams[]>();
+	const actionParams = new Map<string, string | null>();
+	const choices = new Set(getChoicesId(structure));
+	for (const edge of structure.actions as TActionWithParams[]) {
+		if (!actionParams.has(edge.id)) actionParams.set(edge.id, edge.params ?? null);
+		if (!outgoing.has(edge.from)) outgoing.set(edge.from, []);
+		outgoing.get(edge.from)!.push(edge);
+	}
+
+	// The transition matrix groups paths by destination. Walk the original edges
+	// instead so shared destinations and nested choices keep their local precedence.
+	for (const [source, edges] of outgoing) {
+		if (choices.has(source)) {
+			edges.sort((a, b) =>
+				Number(a.internal ?? isValidInternalId(a.id)) - Number(b.internal ?? isValidInternalId(b.id)),
+			);
+		} else {
+			// Keep the existing precedence of guarded actions outside a choice.
+			edges.sort((a, b) => compareActionChains(a.guard ? [a.guard] : [], b.guard ? [b.guard] : []));
 		}
 	}
-	return reachable;
-}
 
-function createActionChainsFromTransitions(
-	stateDiagramStructure: TStateDiagramStructure,
-	transitions: TDiagramTransitions,
-): TDiagramActionChains {
-	const chains: TDiagramActionChains = {};
-	const choicesId = getChoicesId(stateDiagramStructure);
-	const allActions = stateDiagramStructure.actions as TActionWithParams[];
-
-	for (const state in transitions) {
-		const stateTransitions = transitions[state]!;
-		const chain: Record<string, TActionChainParams> = {};
-		const reachableChoices = getReachableChoices(state, stateDiagramStructure, choicesId);
-
-		for (const [transition, { actionsPath }] of Object.entries(stateTransitions)) {
-			for (const { action: actions } of actionsPath) {
-				const actionName = actions[0]!;
-				const actionInStructure = allActions.find(a => a.id === actionName);
-				if (!chain[actionName]) {
-					chain[actionName] = {
-						chains: [],
-						params: actionInStructure?.params || null,
-					};
-				}
-				chain[actionName].chains.push({
-					chain: actions.slice(1).map((actionId) => {
-						const specific = allActions.find(
-							a => a.id === actionId && a.predicate === true
-								&& a.to === transition && reachableChoices.has(a.from),
-						);
-						if (specific) {
-							return `${specific.id}(${specific.params})`;
-						}
-						const fallback = allActions.find(a => a.id === actionId && a.predicate === true);
-						if (fallback) {
-							return `${fallback.id}(${fallback.params})`;
-						}
-						return actionId;
-					}),
-					state: transition,
-				});
-			}
+	function collectPaths(state: string, chain: string[], result: TActionChain[]) {
+		if (!choices.has(state)) {
+			result.push({ chain, state });
+			return;
 		}
-		chains[state] = chain;
+		for (const edge of outgoing.get(state) ?? []) {
+			const condition = edge.predicate && edge.params ? `${edge.id}(${edge.params})` : edge.id;
+			const path = [...chain, condition];
+			if (edge.guard) path.push(edge.guard);
+			collectPaths(edge.to, path, result);
+		}
+	}
+
+	const chains: TDiagramActionChains = {};
+	for (const [state, edges] of outgoing) {
+		if (choices.has(state)) continue;
+		const actions: Record<string, TActionChainParams> = {};
+		for (const edge of edges) {
+			const action = actions[edge.id] ?? { chains: [], params: actionParams.get(edge.id)! };
+			collectPaths(edge.to, edge.guard ? [edge.guard] : [], action.chains);
+			if (action.chains.length) actions[edge.id] = action;
+		}
+		chains[state] = actions;
 	}
 	return chains;
 }
@@ -508,7 +492,7 @@ function createActionChainsFromTransitions(
 	checking default path for every level of action chain / segment of action path
 	each level must have not more than 1 default path (i.e its name will be the internal ID instead of action/predicate/etc)
 */
-function checkActionChainsDefaultPathsAndSort(actionChains: TDiagramActionChains) {
+function checkActionChainsDefaultPaths(actionChains: TDiagramActionChains) {
 	for (const state in actionChains) {
 		const possibleActions = actionChains[state]!;
 		for (const action in possibleActions) {
@@ -527,14 +511,8 @@ function checkActionChainsDefaultPathsAndSort(actionChains: TDiagramActionChains
 					}
 				}
 			}
-			const sortedChains = sortActionChains(chains);
-			actionChains[state]![action]!.chains = sortedChains;
 		}
 	}
-}
-
-function sortActionChains(actionChains: TActionChain[]) {
-	return actionChains.sort((a, b) => compareActionChains(a.chain, b.chain));
 }
 
 function validateActions(stateDiagramStructure: TStateDiagramStructure) {
@@ -559,9 +537,9 @@ export async function createStateDiagram(stateDiagramStructure: TStateDiagramStr
 	validateActions(stateDiagramStructure);
 	const transitions = getTransitions(stateDiagramStructure);
 	const states = getStates(stateDiagramStructure, transitions);
-	const actionChains = createActionChainsFromTransitions(stateDiagramStructure, transitions);
+	const actionChains = createActionChains(stateDiagramStructure);
 	checkValidStates(states);
-	checkActionChainsDefaultPathsAndSort(actionChains);
+	checkActionChainsDefaultPaths(actionChains);
 	return {
 		transitions,
 		states,

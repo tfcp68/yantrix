@@ -10,6 +10,40 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 const getGeneratedFixturePath = (name: string) => path.resolve(dirname, 'fixtures/generated', name);
 
 describe('forks', () => {
+	describe('branch precedence in generated TypeScript', async () => {
+		const input = `stateDiagram-v2
+[*] --> Idle
+note right of Idle: +Init
+state direct <<choice>>
+state outer <<choice>>
+state inner <<choice>>
+Idle --> direct: Direct (value)
+Idle --> outer: Nested (value, innerValue)
+direct --> DirectDefault
+direct --> Positive: isPositive($value)
+direct --> Greater: isGreater($value, 0)
+outer --> OuterDefault
+outer --> inner: isPositive($value)
+outer --> Greater: isGreater($value, 0)
+inner --> InnerDefault
+inner --> InnerPositive: isPositive($innerValue)
+inner --> Greater: isGreater($innerValue, 0)`;
+		await generateAndSave({ input, automataName: 'OrderedFork', lang: ModuleNames.TypeScript }, 'fork_ordered');
+		const { OrderedFork, actionsDictionary, statesDictionary } = await import(getGeneratedFixturePath('fork_ordered_generated.ts'));
+
+		it.each([
+			['Direct', 2, 0, 'Positive'],
+			['Direct', 0, 0, 'DirectDefault'],
+			['Nested', 2, 2, 'InnerPositive'],
+			['Nested', 2, 0, 'InnerDefault'],
+			['Nested', 0, 2, 'OuterDefault'],
+		] as const)('%s with value %i and innerValue %i enters %s', (action, value, innerValue, expected) => {
+			const machine = new OrderedFork();
+			machine.dispatch({ action: actionsDictionary[action], payload: { value, innerValue } });
+			expect(machine.state).toBe(statesDictionary[expected]);
+		});
+	});
+
 	describe('default', async () => {
 		await generateAndSave({ input: templates.defaultFork, automataName: 'DefaultFork', lang: ModuleNames.JavaScript }, `fork_defaultFork`);
 		const { DefaultFork, actionsDictionary, statesDictionary } = await import(
