@@ -117,9 +117,13 @@ end note
 
 ## Creating Payload
 
-`Payload` is a set of properties that is attached to an `Action` and has, like `Context`, a unique shape for every
-possible `Action` value. Since `Action` name is a primary key, all `Actions` defined in a diagram must provide
-identical `Payload` signature, and this signature is enclosed in brackets (`()`)
+An `Action` carries a `Payload`. On an ordinary transition, the names in parentheses describe its fields.
+For example, `START (counter)` names the field that the destination reducer reads as `$counter`.
+Transitions with the same action name share an action ID. Use the same payload signature wherever that action appears.
+
+Even with a label such as `START (counter = 10)`, dispatching `{}` gives the reducer an empty payload.
+Put the fallback on the reducer read, as in `$counter = 10` below. It uses 10 for an omitted or `Null` counter
+and preserves any supplied number, including 0.
 
 ```mermaid
 stateDiagram-v2

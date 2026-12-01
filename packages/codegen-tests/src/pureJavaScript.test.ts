@@ -8,7 +8,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 const getGeneratedPath = (name: string) => path.resolve(dirname, 'fixtures/generated', name);
 
 const trafficInput = `stateDiagram-v2
-	[*] --> Off: Reset (initialCounter=0)
+	[*] --> Off: Reset (initialCounter)
 	Off --> Red: Switch
 	Red --> RedYellow: Switch
 	RedYellow --> Green: Switch
@@ -327,7 +327,7 @@ end note
 
 describe('pure-javascript codegen - eventAdapter on instance', async () => {
 	const trafficInput = `stateDiagram-v2
-	[*] --> Off: Reset (initialCounter=0)
+	[*] --> Off: Reset (initialCounter)
 	Off --> Red: Switch
 note left of Off
 +Init
