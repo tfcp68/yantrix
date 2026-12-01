@@ -22,14 +22,12 @@ simulation output
 
 ## Prerequisites
 
-- Python 3.8+
+- Python 3.8+ (standard library)
 - Node.js 18+ and pnpm (for codegen)
-- `pip install -r requirements.txt` (installs pydash, required by generated code)
 
 ## Quick start
 
 ```sh
-pip install -r requirements.txt
 pnpm learn       # compute transition matrix from sample_events.csv
 pnpm build       # generate Yantrix diagram from matrix
 pnpm generate    # generate Python automata from diagram

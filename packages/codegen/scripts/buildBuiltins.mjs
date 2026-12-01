@@ -266,7 +266,7 @@ console.log(`JS builtins written: ${jsDst}`);
 
 // ---------------------------------------------------------------------------
 // Python builtins: concatenate @yantrix/functions/src/python/*.py
-// Note: generated Python code requires `pydash` as a runtime peer dependency.
+// Generated Python built-ins use the standard library.
 // ---------------------------------------------------------------------------
 
 const pyDst = resolve(pkg, 'src/core/templates/python/runtime/builtins.py.tpl');

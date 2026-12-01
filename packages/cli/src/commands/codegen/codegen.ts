@@ -5,7 +5,7 @@ import { generateAutomataFromStateDiagram } from '@yantrix/codegen';
 import { createStateDiagram, parseStateDiagram } from '@yantrix/mermaid-parser';
 import { IArgv, TLanguage } from '../../types/common';
 import { isProvided } from '../../types/guards';
-import { DISABLE_FLAGS, EXIT_ERROR_CODE, LANGUAGES, RE_CLASS_NAME } from '../../utils/constants';
+import { EXIT_ERROR_CODE, LANGUAGES, RE_CLASS_NAME, withCliHeader } from '../../utils/constants';
 import { isJSON, toFilteredArgvs } from '../../utils/utils';
 import { interactive } from './interactive';
 
@@ -124,8 +124,9 @@ export async function codegen(argv: IArgv) {
 			process.exit(EXIT_ERROR_CODE);
 		});
 
+		const language = argv.language as TLanguage;
 		const automata = await generateAutomataFromStateDiagram(matrix, {
-			outLang: <TLanguage>argv.language,
+			outLang: language,
 			className,
 			constants,
 			functionFilePath: argv.functionFile,
@@ -137,8 +138,6 @@ export async function codegen(argv: IArgv) {
 			process.exit(EXIT_ERROR_CODE);
 		});
 
-		const isJsLike = ['JavaScript', 'TypeScript', 'PureJavaScript', 'PureTypeScript'].includes(argv.language as string);
-		const writeable = isJsLike ? `${DISABLE_FLAGS.join('\n')}\n\n${automata}` : automata;
 		const outputFilePath = path.resolve(argv.outfile);
 
 		try {
@@ -149,7 +148,7 @@ export async function codegen(argv: IArgv) {
 			const outdir = path.dirname(outputFilePath);
 			if (!fs.existsSync(outdir)) fs.mkdirSync(outdir, { recursive: true });
 
-			fs.writeFileSync(outputFilePath, writeable, { encoding: 'utf-8' });
+			fs.writeFileSync(outputFilePath, withCliHeader(language, automata), { encoding: 'utf-8' });
 
 			p.log.success(`Automata saved to ${outputFilePath}`);
 

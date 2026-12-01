@@ -25,12 +25,13 @@ A check marks an implemented capability. A dash means the target does not provid
 | Named state/action ID types and TypeScript declarations | — | ✓ | — | ✓ | — | — |
 | Generated FSM runs without third-party runtime packages | — | — | ✓ | ✓ | ✓ | — |
 | `generateStorageBindings()` output target | ✓ | ✓ | — | — | ✓ | — |
+| Shared model store and effect scheduler | ✓ | ✓ | — | — | ✓ | — |
 | Slices connected to a shared application event bus and effect batch | ✓ | ✓ | — | — | — | — |
 | Diagram `effect/` declarations, generated Effect Matrix and Slice factories | ✓ | ✓ | — | — | — | — |
 
 The class dialects import `@yantrix/core`. PureJS and PureTS inline the built-ins they need. The multi-file API emits a separate `runtime.js` for the generated machine and, for PureTS, its `.d.ts`. Python's generated FSM uses the standard library and provides an event adapter on machines with event declarations. [Pure API](160_pureAPI.html) · [Python API](170_pythonAPI.html)
 
-Python can generate synchronous storage bindings. The application calls `load()` and `save()` and schedules its own writes. The application-runtime row covers registering slices on one bus, draining the event cascade, and committing the model once. Python's store and scheduler primitives are tracked separately from that integration and from generating matrices and slice factories. [Store and scheduler #100](https://github.com/tfcp68/yantrix/issues/100) · [Slice integration #101](https://github.com/tfcp68/yantrix/issues/101) · [Code generation #103](https://github.com/tfcp68/yantrix/issues/103)
+Python applications can register hand-written matrices with `EffectScheduler` and call `flush()` to apply a batch to a shared `ModelStore`. They can also call `load()` and `save()` on generated synchronous storage bindings and schedule their own writes. Connecting slices to one event bus and generating matrices and slice factories from diagrams are separate roadmap items. [Python store and scheduler](170_pythonAPI.html#shared-data-model-and-effects) · [Slice integration #101](https://github.com/tfcp68/yantrix/issues/101) · [Code generation #103](https://github.com/tfcp68/yantrix/issues/103)
 
 ### Reproduce the support checks
 
@@ -38,7 +39,7 @@ From the repository root, build the packages and run the shared fixtures with a 
 
 ```bash
 pnpm build:yantrix
-pnpm --filter @yantrix/codegen-tests exec vitest run src/bypassEvents.test.ts src/applicationRestart.test.ts src/effects.test.ts
+pnpm --filter @yantrix/codegen-tests exec vitest run src/bypassEvents.test.ts src/applicationRestart.test.ts src/effects.test.ts src/pythonEffects.test.ts
 ```
 
 The bypass fixture runs the same diagram and queued actions in JS, TS, both pure dialects and a Python interpreter. It checks the visited states, reduced context, event metadata and FIFO/LIFO delivery order. The restart fixture exercises two TypeScript machines with a shared model and persistence. The effects suite also checks which targets reject `effect/`. [Bypass trace](https://github.com/tfcp68/yantrix/blob/main/packages/codegen-tests/src/bypassEvents.test.ts) · [Application restart](https://github.com/tfcp68/yantrix/blob/main/packages/codegen-tests/src/applicationRestart.test.ts) · [Effect support](https://github.com/tfcp68/yantrix/blob/main/packages/codegen-tests/src/effects.test.ts)

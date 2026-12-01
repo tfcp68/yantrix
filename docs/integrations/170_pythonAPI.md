@@ -4,9 +4,10 @@ title: Python API
 
 # Python API
 
-This page covers the generated API for the `python` dialect.
-The `python` dialect emits a self-contained `.py` file with no external package dependencies -
-only the Python standard library (`math`, `random`, `typing`) is used.
+The `python` dialect uses only the Python standard library. The CLI and
+`generateAutomataFromStateDiagram()` produce a self-contained `.py` file.
+`generateAutomataFiles()` returns a machine module and a companion `_yantrix_effects.py`.
+Keep the companion beside the generated machines when deploying them as a package or as top-level modules.
 
 The `javascript` and `typescript` class-based API is documented in [Javascript API](150_JSAPI.html).
 The `pure-javascript` and `pure-typescript` functional API is documented in [Pure Dialects API](160_pureAPI.html).
@@ -149,6 +150,82 @@ the subscription shown dispatches the `Action` named `ActionName` when it receiv
 
 ---
 
+## Shared Data Model and Effects
+
+`ModelStore` holds an application snapshot. `EffectScheduler` applies a batch of `Events` to that snapshot.
+The application registers its own `Effect Matrices`, enqueues the events, and calls `flush()` at the batch boundary.
+The example imports the runtime from a generated file named `warehouse_generated.py` and uses a hand-assigned event
+ID. For an event declared in a diagram, use its ID from `event_dictionary`.
+
+```python
+from warehouse_generated import EffectScheduler, ModelStore, when_model
+
+STOCK_RECEIVED = 1
+store = ModelStore({'stock': 0, 'balances': []}, freeze=True, validate_serializable=True)
+scheduler = EffectScheduler(store)
+
+def receive(event, model):
+    return {**model, 'stock': model['stock'] + event['meta']['units']}
+
+def record_balance(event, model):
+    return {**model, 'balances': [*model['balances'], model['stock']]}
+
+scheduler.add_matrix({STOCK_RECEIVED: [receive]})
+record_bulk_balance = when_model(lambda event, model: model['stock'] >= 5, record_balance)
+scheduler.add_matrix({STOCK_RECEIVED: [record_bulk_balance]})
+commits = []
+unsubscribe = store.subscribe(lambda current, previous: commits.append(current['stock']))
+
+scheduler.enqueue({'event': STOCK_RECEIVED, 'meta': {'units': 2}})
+scheduler.enqueue({'event': STOCK_RECEIVED, 'meta': {'units': 3}})
+assert store.get()['stock'] == 0
+result = scheduler.flush()
+assert result['processed_events'] == 2 and result['applied_effects'] == 4
+assert store.get() == {'stock': 5, 'balances': [5]}
+assert commits == [5]
+unsubscribe()
+```
+
+Events run in enqueue order. For each event, matching matrices run in registration order and their effects run in
+list order. Each effect receives the previous effect's result. Treat that snapshot as read-only, including nested
+values. Return the same object for a no-op, or return a replacement dict or list for a change.
+`store.commit(model)` uses the same identity check. A new but equal object still notifies subscribers.
+The predicate and transform in `when_model(predicate, transform)` both accept `(event, model)`.
+The helper calls the transform on a match and returns the input snapshot on a miss. In the example the predicate
+sees stocks of 2 and 5, so only 5 enters the balance history.
+
+`scheduler.pending_count` counts waiting events, and `clear()` discards them. The cancellation function returned
+by `add_matrix()` unregisters that matrix. Events enqueued and registrations changed during a flush take effect
+in the next batch.
+
+If an effect raises or returns an invalid model, `flush()` consumes that batch and keeps the previous snapshot.
+New events can be enqueued and flushed immediately. Subscriber failures happen after the store installs a
+replacement. The store calls every subscriber with `(current, previous)` in registration order. If any raise,
+`commit()` or the enclosing `flush()` raises `ModelSubscriberError`. Its `errors` tuple holds the exceptions in
+that order. The committed model remains available through `get()`.
+
+### Development checks
+
+`freeze` and `validate_serializable` are independent keyword options. Both default to `False`.
+
+- `freeze=True` installs read-only copies of string-keyed dicts and lists with scalar leaves, preserving shared
+  children. The original input remains writable. Use `store.get()` to retrieve the installed object for a no-op.
+- `validate_serializable=True` checks the initial model and each replacement. The root must be a dict or list.
+  Nested values can be plain dicts with string keys, lists, strings, booleans, integers, finite floats, or `None`.
+  A cycle or unsupported value raises `TypeError` before the store installs a replacement or notifies subscribers.
+
+### Sharing a store across generated machines
+
+Machine modules produced by `generateAutomataFiles()` in the same directory re-export `ModelStore`,
+`EffectScheduler`, `ModelSubscriberError`, and `when_model` from the same `_yantrix_effects.py`.
+Import them from any of those machines.
+
+Each self-contained output embeds its own classes. When combining independently generated single-file machines,
+import the store, scheduler, and exception from one chosen module. Pass the same store and scheduler objects to
+the application code for each machine, and catch the exception class exported by the store's module.
+
+---
+
 ## Inject functions
 
 User-defined functions can be injected via a `.py` file path passed as `functionFilePath`.
@@ -189,5 +266,4 @@ All built-ins are pure Python - no external packages required.
 
 ## Dependencies
 
-Generated Python code has no external dependencies. Only the Python standard library
-(`math`, `random`, `typing`) is used in the generated file.
+Generated Python code requires only the Python standard library.
