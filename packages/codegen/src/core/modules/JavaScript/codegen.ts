@@ -7,7 +7,7 @@ import {
 	getInjectStatements,
 	InjectStatement,
 } from '@yantrix/yantrix-parser';
-import { ByPassAction, DEFAULT_USER_FUNCTIONS_NAMESPACE } from '../../../constants';
+import { ByPassAction, DEFAULT_USER_FUNCTIONS_NAMESPACE, MAX_BYPASS_STEPS } from '../../../constants';
 import {
 	ICodegen,
 	TConstants,
@@ -41,6 +41,7 @@ export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript
 	dependencyGraph: Map<string, Set<string>>;
 	constants: TConstants | null;
 	expressions: TExpressionRecord;
+	private readonly emitterExpressions: TExpressionRecord;
 	injectedPath: TNullable<string> = null;
 	injectedFunctions: TUserFunctionsDict;
 	effectDeclarations: TEffectDeclarationIR[];
@@ -57,7 +58,7 @@ export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript
 		],
 	};
 
-	constructor({ diagram, constants, injectedFunctions }: TModuleParams) {
+	constructor({ diagram, constants, injectedFunctions }: TModuleParams, hasTypes = false) {
 		this.stateDictionary = new BasicStateDictionary();
 		this.actionDictionary = new BasicActionDictionary();
 		this.eventDictionary = new BasicEventDictionary();
@@ -69,8 +70,16 @@ export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript
 		this.defines = diagram.states.flatMap(state => state.notes ? getDefineStatements(state.notes) : []);
 		this.injects = diagram.states.flatMap(state => state.notes ? getInjectStatements(state.notes) : []);
 
-		this.expressions = JavaScriptCompiler.expressions.functions.setupExpressions({
-			constants: this.constants,
+		fillDictionaries(diagram, this.stateDictionary, this.actionDictionary, this.eventDictionary);
+		const expressionOptions = {
+			constants,
+			hasTypes,
+			bypassActionId: this.actionDictionary.getDictionary()[ByPassAction],
+		};
+		this.expressions = JavaScriptCompiler.expressions.functions.setupExpressions(expressionOptions);
+		this.emitterExpressions = JavaScriptCompiler.expressions.functions.setupExpressions({
+			...expressionOptions,
+			emitter: true,
 		});
 
 		const buildDependencyGraphResult = JavaScriptCompiler.imports.functions.buildDependencyGraph({
@@ -93,7 +102,6 @@ export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript
 			this.injectedPath = injectedFunctions.path;
 		}
 
-		fillDictionaries(diagram, this.stateDictionary, this.actionDictionary, this.eventDictionary);
 		this.effectDeclarations = JavaScriptCompiler.effects.functions.getEffectDeclarations(diagram);
 		if (this.effectDeclarations.length > 0) this.imports['@yantrix/core']!.push('AutomataSlice');
 
@@ -129,6 +137,7 @@ export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript
 			actionDictionary: this.actionDictionary,
 			eventDictionary: this.eventDictionary,
 			expressions: this.expressions,
+			emitterExpressions: this.emitterExpressions,
 		});
 		JavaScriptCompiler.effects.functions.validateEffectProducers(this.effectDeclarations, eventAdapter.emitters);
 		assertListenerFields(this.diagram);
@@ -195,6 +204,7 @@ export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript
 			initialContext,
 			startStateKey: StartState,
 			byPassAction: ByPassAction,
+			maxBypassSteps: MAX_BYPASS_STEPS,
 			byPassActionValue: this.actionDictionary.getActionValues({ keys: [ByPassAction] })[0] ?? 0,
 			context: {
 				reducer,

@@ -2,6 +2,12 @@
 # Epoch counter (module-level, shared across all instances)
 _epoch = [1]
 _known_actions = frozenset(actions_dictionary.values())
+_state_names = {value: name for name, value in states_dictionary.items()}
+_action_names = {value: name for name, value in actions_dictionary.items()}
+<% if (it.python.byPassedList.length) { %>
+_action_names[<%~ it.python.byPassActionValue %>] = '[-]'
+<% } %>
+_MAX_BYPASS_STEPS = <%~ it.maxBypassSteps + '\n' %>
 
 
 def get_epoch():
@@ -39,12 +45,12 @@ def <%~ it.python.snakeName %>():
         '_currentEpoch': get_epoch,
         '_currentStateId': lambda: _state[0],
         '_currentActionId': lambda: _last_action[0],
-        '_currentStateName': lambda: next((name for name, value in states_dictionary.items() if value == _state[0]), None),
-        '_currentActionName': lambda: next((name for name, value in actions_dictionary.items() if value == _last_action[0]), None),
+        '_currentStateName': lambda: _state_names.get(_state[0]),
+        '_currentActionName': lambda: _action_names.get(_last_action[0]),
     })
     _context[0] = reducer[_state[0]](_context[0], {}, function_dictionary)
 <%~ include('../events/adapter/module', it) %>
-    def _get_new(local_action, local_state, local_context, local_payload):
+    def _get_new(local_action, local_state, local_context, local_payload, bypass_steps=0):
         _last_action[0] = local_action
         state_transitions = action_to_state_from_state_dict.get(local_state)
         if state_transitions is None:
@@ -59,15 +65,19 @@ def <%~ it.python.snakeName %>():
             if resolved is None:
                 return None
             new_state = resolved
+        if bypass_steps == _MAX_BYPASS_STEPS:
+            raise RuntimeError(f"Bypass limit of {_MAX_BYPASS_STEPS} automatic transitions exceeded at state {_state_names[local_state]}")
         new_context_func = reducer.get(new_state)
         if not callable(new_context_func):
             raise Exception('Invalid new_context_func')
         return {
             'state': new_state,
+            'action': local_action,
+            'cycle': _current_cycle[0],
             'context': new_context_func(context_with_initial, local_payload, function_dictionary),
         }
 
-    def _reduce_action(previous, action_payload):
+    def _reduce_action(previous, action_payload, transitions):
         action = action_payload.get('action')
         payload = action_payload.get('payload')
         if action is None or payload is None:
@@ -80,22 +90,33 @@ def <%~ it.python.snakeName %>():
         local_ctx = _get_new(action, state, previous['context'], payload)
         if local_ctx is None:
             return None
-        bypass_action = <%~ it.python.byPassActionValue + '\n' %>        while local_ctx['state'] in bypassed_states:
-            bypassed = _get_new(bypass_action, local_ctx['state'], local_ctx['context'], {})
+        transitions.append(local_ctx)
+        bypass_steps = 0
+        while local_ctx['state'] in bypassed_states:
+            bypassed = _get_new(<%~ it.python.byPassActionValue %>, local_ctx['state'], local_ctx['context'], {}, bypass_steps)
             if bypassed is None:
                 break
+            transitions.append(bypassed)
             local_ctx = bypassed
-        _epoch[0] += 1
+            bypass_steps += 1
         return local_ctx
 
     def _commit(actions, count_dispatch):
         snapshot = {'state': _state[0], 'context': _context[0]}
         transitions = []
-        for action in actions:
-            next_snapshot = _reduce_action(snapshot, action)
-            if next_snapshot is not None:
-                transitions.append(next_snapshot)
-                snapshot = next_snapshot
+        previous_action = _last_action[0]
+        reduced_actions = 0
+        try:
+            for action in actions:
+                next_snapshot = _reduce_action(snapshot, action, transitions)
+                if next_snapshot is not None:
+                    snapshot = next_snapshot
+                    _epoch[0] += 1
+                    reduced_actions += 1
+        except Exception:
+            _epoch[0] -= reduced_actions
+            _last_action[0] = previous_action
+            raise
         _state[0], _context[0] = snapshot['state'], snapshot['context']
         _queue.clear()
         if count_dispatch:

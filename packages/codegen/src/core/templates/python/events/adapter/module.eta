@@ -1,5 +1,20 @@
 <% if (it.python.events.hasEvents) { %>
     event_adapter = _EventAdapter()
+<% if (it.python.events.emitters.length) { %>
+
+    def _entry_functions(transition):
+        state = transition['state']
+        action = transition.get('action', _last_action[0])
+        cycle = transition.get('cycle', _current_cycle[0])
+        return function_dictionary.new_child({
+            '_currentStateId': lambda: state,
+            '_currentStateName': lambda: _state_names.get(state),
+            '_currentActionId': lambda: action,
+            '_currentActionName': lambda: _action_names.get(action),
+            '_currentCycle': lambda: cycle,
+        })
+
+<% } %>
 <% for (const emitter of it.python.events.emitters) { %>
 <%~ include('emit/entry', {...it, emitter}) %>
 <% } %>

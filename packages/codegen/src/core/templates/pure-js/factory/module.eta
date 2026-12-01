@@ -4,6 +4,7 @@ export const createAction = (name, payload) => ({ action: actionsDictionary[name
 export const hasState = (instance, state) => instance.state === statesDictionary[state];
 
 const declaredActions = new Set(Object.values(actionsDictionary));
+const maxBypassSteps = <%~ it.maxBypassSteps %>;
 
 export function create<%~ it.className %>() {
   let _state = <%~ it.initialStateValue %>;
@@ -13,10 +14,9 @@ export function create<%~ it.className %>() {
   let _paused = false;
   let _disabled = false;
   let _queue = [];
-  const eventAdapter = create<%~ it.className %>EventAdapter();
   const emissionListeners = new Set();
 
-  const _getNew = (localAction, localState, localContext, localPayload) => {
+  const _getNew = (localAction, localState, localContext, localPayload, bypassSteps = 0) => {
     _lastAction = localAction;
     const stateTransitions = actionToStateFromStateDict[localState];
     if (!stateTransitions) return;
@@ -29,38 +29,55 @@ export function create<%~ it.className %>() {
       if (resolvedPredicateValue == null) return;
       newState = resolvedPredicateValue;
     }
+    if (bypassSteps === maxBypassSteps) {
+      const stateName = Object.entries(statesDictionary).find(([, id]) => id === localState)?.[0] ?? localState;
+      throw new Error(`Bypass limit of ${maxBypassSteps} automatic transitions exceeded at state ${stateName}`);
+    }
     const newContextFunc = reducer[newState];
     if (typeof newContextFunc !== 'function') throw new Error('Invalid newContextFunc');
     return {
       state: newState,
+      action: localAction,
+      cycle: _currentCycle,
       context: newContextFunc(contextWithInitial, localPayload, functionDictionary, instance),
     };
   };
 
-  const _transition = ({ state, context }, { action, payload }) => {
+  const _transition = ({ state, context }, { action, payload }, transitions) => {
     if (payload === null) return;
     if (!(state in actionToStateFromStateDict)) throw new Error("Invalid state, maybe machine isn't running.");
     if (!(action in actionToStateFromStateDict[state])) return;
     let localCtx = _getNew(action, state, context, payload ?? {});
     if (!localCtx) return;
+    transitions.push(localCtx);
+    let bypassSteps = 0;
     while (byPassedStates.has(localCtx.state)) {
-      const next = _getNew(<%~ it.byPassActionValue %>, localCtx.state, localCtx.context, {});
+      const next = _getNew(<%~ it.byPassActionValue %>, localCtx.state, localCtx.context, {}, bypassSteps);
       if (!next) break;
+      bypassSteps++;
+      transitions.push(next);
       localCtx = next;
     }
-    incrementEpoch();
     return localCtx;
   };
 
   const _commit = (actions, advanceCycle) => {
     let snapshot = { state: _state, context: _context };
     const transitions = [];
-    for (const action of actions) {
-      const next = _transition(snapshot, action);
-      if (next) {
+    const previousAction = _lastAction;
+    let epochIncrements = 0;
+    try {
+      for (const action of actions) {
+        const next = _transition(snapshot, action, transitions);
+        if (!next) continue;
         snapshot = next;
-        transitions.push(next);
+        incrementEpoch();
+        epochIncrements++;
       }
+    } catch (error) {
+      epoch.val -= epochIncrements;
+      _lastAction = previousAction;
+      throw error;
     }
     _queue = [];
     _state = snapshot.state;
@@ -114,13 +131,14 @@ export function create<%~ it.className %>() {
     enable,
     disable,
     destroy,
-    eventAdapter,
     onEmittedEvents(listener) {
       emissionListeners.add(listener);
       return () => { emissionListeners.delete(listener); };
     },
   };
 
+  const eventAdapter = create<%~ it.className %>EventAdapter(instance);
+  instance.eventAdapter = eventAdapter;
   const initialContext = reducer[_state](_context, {}, functionDictionary, instance);
   _context = Object.assign({}, _context, initialContext);
   return instance;

@@ -1,4 +1,4 @@
-export function create<%~ it.className %>EventAdapter() {
+export function create<%~ it.className %>EventAdapter(_automata = null) {
 const eventAdapter = createEventAdapter();
 <%~ include('../../js/shared/events/adapter/emit/module', { emitters: it.events.eventAdapter.emitters }) %>
 <%~ include('../../js/shared/events/adapter/listen/module', { listeners: it.events.eventAdapter.listeners }) %>

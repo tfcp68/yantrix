@@ -8,7 +8,7 @@ import {
 	TAutomataEventEmitter,
 	TAutomataEventHandler,
 	TAutomataEventMetaType,
-	TAutomataStateContext,
+	TAutomataTransitionEntry,
 	TBaseClassConstructor,
 } from './types/index.js';
 import { IAutomataEventAdapter } from './types/interfaces.js';
@@ -35,7 +35,7 @@ export function createEventAdapter<
 			};
 
 			#eventEmitters: {
-				[T in StateType]?: Array<TAutomataEventEmitter<EventType, T, EventMetaType, ContextType>>;
+				[T in StateType]?: Array<TAutomataEventEmitter<EventType, T, EventMetaType, ContextType, ActionType>>;
 			};
 
 			public constructor() {
@@ -46,7 +46,7 @@ export function createEventAdapter<
 
 			public addEventEmitter<T extends StateType>(
 				on: T,
-				emitter: TAutomataEventEmitter<EventType, T, EventMetaType, ContextType>,
+				emitter: TAutomataEventEmitter<EventType, T, EventMetaType, ContextType, ActionType>,
 			): (() => void) | null {
 				if (on === null || on === undefined || !(emitter instanceof Function) || !this.validateState(on))
 					return null;
@@ -93,8 +93,8 @@ export function createEventAdapter<
 			}
 
 			public handleTransition<T extends StateType>(
-				newState: TAutomataStateContext<T, ContextType>,
-			): Array<ReturnType<TAutomataEventEmitter<EventType, T, EventMetaType, ContextType>>> {
+				newState: TAutomataTransitionEntry<T, ContextType, ActionType>,
+			): Array<ReturnType<TAutomataEventEmitter<EventType, T, EventMetaType, ContextType, ActionType>>> {
 				if (!this.validateContext(newState))
 					return [];
 				return (this.#eventEmitters?.[newState.state] || [])

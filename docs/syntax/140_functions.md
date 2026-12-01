@@ -127,11 +127,19 @@ contains(var, substring = 'searchString')
 
 ## Built-Ins: Internals
 
+In `emit/`, `_currentStateName()` and `_currentStateId()` identify the emitting `State`. `_currentActionName()` and
+`_currentActionId()` identify the `Action` that entered it. For `A --Go--> B --[-]--> C`, B reports `Go` and C reports
+`[-]`. The same rule applies when several queued `Actions` are replayed together.
+
+`_currentCycle()` in `emit/` returns the cycle at the time the entry's `Reducer` ran. On a new machine the first direct
+dispatch emits at cycle 1, including all its automatic transitions. By the time subscribers run, the machine's cycle is 2.
+Replaying a queue with `resume()` uses the current cycle for every entry and leaves the counter at that value.
+
 | Function(s) |                       Signature                       |                                      Context                                      | Returns                                                                                                  |
 | :---------- | :---------------------------------------------------: | :---------------------------------------------------------------------------------: | -------------------------------------------------------------------------------------------------------- |
 | `_currentStateName`  | () => **String**   | `FSM` | returns current state string name, as described in the source diagram |
 | `_currentStateId`  | () => **Number**   | `FSM` | returns Current state numeric key, as used in built code |
-| `_currentActionName`  | () => **String**   | `FSM` | Current action string name, as described in the surce diagram |
+| `_currentActionName`  | () => **String**   | `FSM` | Current action string name, as described in the source diagram |
 | `_currentActionId`  | () => **Number**   | `FSM` | Current action numeric key, as used in built code |
 | `_currentEpoch`  | () => **Number**   | module | Global counter incremented on each successful transition across all FSM instances in the same generated module; useful as a discrete timer |
 | `_currentCycle`  | () => **Number**   | `FSM` | Per-instance transition counter, starting at 1 and incremented on each successful dispatch |

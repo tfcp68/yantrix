@@ -77,10 +77,12 @@ const multipleEmits = `stateDiagram-v2
 [*] --> Idle
 Idle --> Active: Start
 Active --> Done: Finish
+Done --> Archived: Archive
 note right of Idle
 +Init
 subscribe/begin Start
 subscribe/finish Finish
+subscribe/finish Archive
 end note
 note right of Active
 #{count=0}

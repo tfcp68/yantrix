@@ -19,13 +19,12 @@ The example uses a generated `Slice`, the runtime from `@yantrix/core`, and conc
 - No application cast is needed for the generated `Slice`, `Effect Matrix`, `ModelStore`, `EffectScheduler`, `Storage` binding or `Destination` model.
 - The generated `Effect Matrix` is keyed by the three `Events` declared with `effect/`. The `Slice` and `CoreLoop` use the diagram's full `Event` type.
 
+## Resolved follow-up
+
+A `+ByPass` `State` now publishes declared `Events` with its own updated `Context`. A generated `Slice` can run an
+`Effect` from that entry together with the destination `State`'s `Effect` in one `Data Model` commit.
+
 ## Framework follow-ups
-
-### `Effects` declared in `+ByPass` states are not observable
-
-Generated reducers collapse a bypass state to its final state before `CoreLoop` asks the `Event Adapter` for emitted `Events`. An `Effect` emitter attached to the transient state therefore cannot be selected through the current generated `Slice` path.
-
-A framework improvement should either collect emitted `Events` for every intermediate transition or reject `effect/` declarations on bypass states during codegen with a precise diagnostic.
 
 ### Browser `Sources` require an explicit pump
 

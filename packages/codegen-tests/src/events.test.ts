@@ -7,6 +7,7 @@ import { AutomataEventAdapter, BasicEventBus } from '@yantrix/core';
 import ts from 'typescript';
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest';
 import templates from './fixtures/eventsTemplates';
+import { runGuideConsumer } from './fixtures/guideDiagrams';
 import { generateAndSave, generateAndSaveFiles, generateAutomata, saveFile } from './fixtures/utils';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -47,7 +48,7 @@ it.each([
 	[ModuleNames.PureJavaScript, 'js', true],
 	[ModuleNames.PureTypeScript, 'js', false],
 	[ModuleNames.PureTypeScript, 'js', true],
-] as const)('delivers every emit/ on state entry in %s (%s, split: %s)', async (lang, extension, split) => {
+] as const)('runs all emit/ and subscribe/ declarations in order in %s (%s, split: %s)', async (lang, extension, split) => {
 	const options = { input: templates.multipleEmits, automataName: 'Emitter', lang };
 	const fixture = `multi_emit_${lang}_${split}`;
 	let entryPath = getGeneratedFixturePath(`${fixture}_generated.${extension}`);
@@ -73,9 +74,11 @@ it.each([
 	bus.dispatch({ event: begin, meta: {} });
 	await bus.whenIdle?.();
 	expect(machines.emitter.state).toBe(mod.statesDictionary.Active);
+	const cycle = machines.emitter.currentCycle;
 	bus.dispatch({ event: finish, meta: {} });
 	await bus.whenIdle?.();
-	expect(machines.emitter.state).toBe(mod.statesDictionary.Done);
+	expect(machines.emitter.state).toBe(mod.statesDictionary.Archived);
+	expect(machines.emitter.currentCycle).toBe(cycle + 2);
 	expect(seen).toEqual([
 		[First, { value: 0, expires: 'never' }],
 		[Second, { value: 'second' }],
@@ -146,6 +149,58 @@ end note`;
 	}
 });
 
+const adapterLifecycle = `stateDiagram-v2
+[*] --> Idle: Init
+Idle --> Done: Go
+note right of Idle
++Init
+subscribe/go Go ($name=_currentStateName(), $id=_currentStateId(), $action=_currentActionName(), $cycle=_currentCycle())
+end note
+note right of Done
+emit/entered ($name=_currentStateName(), $id=_currentStateId(), $action=_currentActionName(), $cycle=_currentCycle())
+end note`;
+
+it.each([
+	ModuleNames.JavaScript,
+	ModuleNames.TypeScript,
+	ModuleNames.PureJavaScript,
+	ModuleNames.PureTypeScript,
+])('resolves lifecycle functions in owned and standalone %s Event Adapters', async (lang) => {
+	const file = await generateAndSaveFiles({ input: adapterLifecycle, automataName: 'Reader', lang }, `adapter_lifecycle_${lang}`);
+	const mod = await import(file);
+	const factory = mod.createReaderEventAdapter;
+	const machine = mod.Reader ? new mod.Reader() : mod.createReader();
+	const { Idle, Done } = mod.statesDictionary;
+	const incoming = { event: mod.eventDictionary.go, meta: {} };
+	const entry = { state: Done, context: {} };
+
+	const own = machine.eventAdapter;
+	const detached = factory();
+	expect(factory.length).toBe(0);
+	expect(own.handleEvent(incoming)[0].payload).toEqual({ name: 'Idle', id: Idle, action: null, cycle: 1 });
+	expect(own.handleTransition(entry)[0].meta).toEqual({ name: 'Done', id: Done, action: null, cycle: 1 });
+	expect(detached.handleEvent(incoming)[0].payload).toEqual({ name: null, id: null, action: null, cycle: null });
+	expect(detached.handleTransition(entry)[0].meta).toEqual({ name: 'Done', id: Done, action: null, cycle: null });
+	expect(detached.handleTransition({ ...entry, action: mod.actionsDictionary.Go, cycle: 1 })[0].meta)
+		.toEqual({ name: 'Done', id: Done, action: 'Go', cycle: 1 });
+
+	const attached = factory(machine);
+	machine.dispatch({ action: mod.actionsDictionary.Go, payload: {} });
+	expect(attached.handleEvent(incoming)[0].payload).toEqual({ name: 'Done', id: Done, action: 'Go', cycle: 2 });
+	expect(attached.handleTransition(entry)[0].meta).toEqual({ name: 'Done', id: Done, action: 'Go', cycle: 2 });
+
+	if (lang === ModuleNames.TypeScript || lang === ModuleNames.PureTypeScript) {
+		const consumer = path.join(path.dirname(file), 'consumer.ts');
+		fs.writeFileSync(consumer, `
+import { createReaderEventAdapter } from './Reader.js';
+createReaderEventAdapter().handleTransition({ state: 1, context: {}, action: 2, cycle: 1 });
+createReaderEventAdapter(null);
+createReaderEventAdapter({ state: 1, lastAction: null, currentCycle: 1 });
+`);
+		await runGuideConsumer(consumer);
+	}
+}, 30000);
+
 it('types a generated ordered bus and cleanup for TypeScript consumers', async () => {
 	const machine = await generateAutomata({
 		input: templates.basicSubscribe,
@@ -197,12 +252,6 @@ describe('automata Events', () => {
 	describe('per-instance event adapter factory', async () => {
 		const factoryName = 'createEventFactoryAutomataEventAdapter';
 
-		it('pure-javascript exports the factory and the functional factory constructs from it', async () => {
-			const code = await generateAutomata({ input: templates.basicEvents, automataName: 'EventFactoryAutomata', lang: ModuleNames.PureJavaScript });
-			expect(code).toContain(`export function ${factoryName}(`);
-			expect(code).toContain(`const eventAdapter = ${factoryName}();`);
-		});
-
 		it.each([
 			[ModuleNames.TypeScript, 'ts'],
 			[ModuleNames.JavaScript, 'js'],
@@ -236,12 +285,6 @@ describe('automata Events', () => {
 			expect(a.eventAdapter).toBeTruthy();
 			expect(b.eventAdapter).toBeTruthy();
 			expect(a.eventAdapter).not.toBe(b.eventAdapter);
-		});
-
-		it('pure-typescript declares the factory in the .d.ts', async () => {
-			await generateAndSave({ input: templates.basicEvents, automataName: 'EventFactoryAutomata', lang: ModuleNames.PureTypeScript }, `event_factory_pts`);
-			const dts = fs.readFileSync(getGeneratedFixturePath('event_factory_pts_generated.d.ts'), 'utf8');
-			expect(dts).toContain(`export declare function ${factoryName}(): TEventAdapter;`);
 		});
 	});
 

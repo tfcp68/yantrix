@@ -2,12 +2,9 @@ import { ArrayLiteral, Constant, DataObject, DefineArgument, DefineExpression, D
 import { TConstants, TExpressionRecord } from '../../../../../types/common';
 import { eta } from '../../../../eta';
 import { pathRecord } from '../../../../shared';
-import { expressionsSerializer } from './serializer';
+import { expressionsSerializer, TExpressionOptions } from './serializer';
 
-export function setupExpressions(props: {
-	constants: TConstants | null;
-	hasTypes?: boolean;
-}): TExpressionRecord {
+export function setupExpressions(props: TExpressionOptions & { constants: TConstants | null }): TExpressionRecord {
 	const expressionRecord: TExpressionRecord = {
 		array: () => '[]',
 		constant: (expr: DataObject) => {
@@ -114,7 +111,7 @@ export function setupExpressions(props: {
 					`Max level of nested functions reached ${MAX_NESTED_FUNC_LEVEL}`,
 				);
 			}
-			return expressionsSerializer.getFunctionFromDictionary(FunctionName, props.hasTypes).concat(
+			return expressionsSerializer.getFunctionFromDictionary(FunctionName, props).concat(
 				`(${res.join(',')})`,
 			);
 		};

@@ -1,6 +1,10 @@
-<% if (it.hasTypes) { %>((input: TRootReducerInput): TRootReducerOutput => {
+<% if (it.hasTypes) { %>((
+  input: TRootReducerInput,
+  recordIntermediate?: (entry: TTransitionEntry) => void,
+  advanceEpoch = incrementEpoch,
+): TRootReducerOutput => {
   const { action, context, payload, state } = input;
-<% } else { %>({ action, context, payload, state }) => {<% } %>
+<% } else { %>({ action, context, payload, state }, recordIntermediate, advanceEpoch = incrementEpoch) => {<% } %>
   if (<% if (it.hasTypes) { %>action === null || state === null<% } else { %>!action || !state<% } %> || payload === null) return { state: <% if (it.hasTypes) { %>(state ?? 0)<% } else { %>state<% } %>, context, transitioned: false };
 
   if (!this.isKeyOf(state, actionToStateFromStateDict)) throw new Error("Invalid state, maybe machine isn't running.");
@@ -14,13 +18,16 @@
   let localCtx = getNew(action, state, context, payload);
   if (!localCtx) return { state, context, transitioned: false };
 
-  while (byPassedStates.has(localCtx.state)) {
-    const next = getNew(<%~ it.byPassActionValue %>, localCtx.state, localCtx.context, {});
+  let intermediateStates<% if (it.hasTypes) { %>: TTransitionEntry[] | undefined<% } %>;
+  for (let steps = 0; byPassedStates.has(localCtx.state); steps++) {
+    const next = getNew(<%~ it.byPassActionValue %>, localCtx.state, localCtx.context, {}, steps);
     if (!next) break;
+    if (recordIntermediate) recordIntermediate(localCtx);
+    else (intermediateStates ??= []).push(localCtx);
     localCtx = next;
   }
 
-  incrementEpoch();
+  advanceEpoch(epoch);
 
-  return localCtx;
+  return intermediateStates ? { ...localCtx, intermediateStates } : localCtx;
 <% if (it.hasTypes) { %>})<% } else { %>}<% } %>

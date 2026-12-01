@@ -10,7 +10,8 @@
 <%~ include('static', it) %>
 
 <% if (diagramHasEvents) { %>  constructor() {
-    super(create<%~ it.className %>EventAdapter<Inputs>());
+    super();
+    this.setEventAdapter(create<%~ it.className %>EventAdapter<Inputs>(this));
 <% } else { %>  constructor(adapter?: NonNullable<GenericAutomata<EventType, EventMetaType>['eventAdapter']>) {
     const selected = adapter ?? new AutomataEventAdapter<EventType, EventMetaType>().setEventValidator(isDeclaredEvent);
     super(selected);

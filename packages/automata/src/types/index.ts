@@ -73,6 +73,16 @@ export type TAutomataStateContext<
 	context: ContextType[StateType] | null;
 };
 
+/** Entry passed to event emitters. Manual adapter calls can supply just State and Context. */
+export type TAutomataTransitionEntry<
+	StateType extends TAutomataBaseStateType,
+	ContextType extends { [K in StateType]: any },
+	ActionType extends TAutomataBaseActionType = TAutomataBaseActionType,
+> = TAutomataStateContext<StateType, ContextType> & {
+	action?: ActionType | null;
+	cycle?: number;
+};
+
 /**
  * Represents the action for an automata, together with its payload.
  *
@@ -131,7 +141,10 @@ export type TAutomataEventEmitter<
 	StateType extends TAutomataBaseStateType,
 	EventMetaType extends { [K in EventType]: any } = Record<EventType, any>,
 	ContextType extends { [K in StateType]: any } = Record<StateType, any>,
-> = (state: TAutomataStateContext<StateType, ContextType>) => TAutomataEventMetaType<EventType, EventMetaType>;
+	ActionType extends TAutomataBaseActionType = TAutomataBaseActionType,
+> = (
+	state: TAutomataTransitionEntry<StateType, ContextType, ActionType>,
+) => TAutomataEventMetaType<EventType, EventMetaType>;
 
 export type TAutomataEvent<
 	StateType extends TAutomataBaseStateType,
@@ -139,6 +152,9 @@ export type TAutomataEvent<
 	ContextType extends { [K in StateType]: any } = Record<StateType, any>,
 	PayloadType extends { [K in ActionType]: any } = Record<ActionType, any>,
 > = TAutomataStateContext<StateType, ContextType> & TAutomataActionPayload<ActionType, PayloadType>;
+
+/** Shared counter captured by a generated module's _currentEpoch(). */
+export type TAutomataEpochCounter = { val: number };
 
 /**
  * Represents a reducer function for an automata,
@@ -150,6 +166,9 @@ export type TAutomataEvent<
  * @template PayloadType - The type of the payload associated with each action.
  * @template NewStateType - The type of the new state for the automata.
  * @param params - The event parameters.
+ * @param recordIntermediate - Append a bypass entry to the pending batch in traversal order.
+ * A reducer may return intermediateStates instead when called without this callback.
+ * @param advanceEpoch - Increment a module's epoch as part of this reduction batch.
  * @returns The new state that the automata should enter and its updated context.
  */
 export type TAutomataReducer<
@@ -160,9 +179,13 @@ export type TAutomataReducer<
 	NewStateType extends StateType = StateType,
 > = (
 	params: TAutomataEvent<StateType, ActionType, ContextType, PayloadType>,
-) => TAutomataStateContext<NewStateType, ContextType> & {
+	recordIntermediate?: (entry: TAutomataTransitionEntry<StateType, ContextType, ActionType>) => void,
+	advanceEpoch?: (epoch: TAutomataEpochCounter) => void,
+) => TAutomataTransitionEntry<NewStateType, ContextType, ActionType> & {
 	/** Set to false when the action does not match a transition, including a failed guard. */
 	transitioned?: boolean;
+	/** Ordered `State` and `Context` snapshots entered before the final `State` in this `Action`. */
+	intermediateStates?: ReadonlyArray<TAutomataTransitionEntry<StateType, ContextType, ActionType>>;
 };
 
 /**
@@ -185,7 +208,7 @@ export type TAutomataDispatch<
 	NewStateType extends StateType = StateType,
 > = (
 	actionWithPayload: TAutomataActionPayload<ActionType, PayloadType>,
-) => ReturnType<TAutomataReducer<StateType, ActionType, ContextType, PayloadType, NewStateType>>;
+) => Omit<ReturnType<TAutomataReducer<StateType, ActionType, ContextType, PayloadType, NewStateType>>, 'intermediateStates' | 'action' | 'cycle'>;
 
 /** Idempotent callback that removes a registration or subscription. */
 export type TSubscriptionCancelFunction = () => void;

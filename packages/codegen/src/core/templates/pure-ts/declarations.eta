@@ -19,11 +19,18 @@ type TFunctionRegistry = {
   has(name: string): boolean;
 };
 
+type TTransitionEntry = {
+  state: TStateId;
+  context: TAutomataContext;
+  action?: TActionId | null;
+  cycle?: number;
+};
+
 type TEventAdapter = {
-  addEventEmitter(stateId: number, fn: (ctx: { state: number; context: TAutomataContext }) => unknown): void;
+  addEventEmitter(stateId: number, fn: (ctx: TTransitionEntry) => unknown): void;
   addEventListener(eventId: number, fn: (ev: { event: number; meta: TAutomataPayload }) => unknown): void;
   handleEvent(ev: { event: number; meta: TAutomataPayload }): Array<{ action: number; payload: TAutomataPayload }>;
-  handleTransition(ctx: { state: number; context: TAutomataContext }): unknown[];
+  handleTransition(ctx: TTransitionEntry): unknown[];
 };
 
 type TEventBus = {
@@ -72,7 +79,9 @@ export declare function createEventBus<Machines extends Record<string, object>>(
 ): [TEventBus, Machines, () => void];
 export declare function createFunctionRegistry(builtIns: Record<string, (...args: unknown[]) => unknown>): TFunctionRegistry;
 export declare function createEventAdapter(): TEventAdapter;
-export declare function create<%~ it.className %>EventAdapter(): TEventAdapter;
+export declare function create<%~ it.className %>EventAdapter(
+  owner?: Pick<T<%~ it.className %>Instance, 'state' | 'lastAction' | 'currentCycle'> | null,
+): TEventAdapter;
 
 declare const _default: typeof create<%~ it.className %>;
 export default _default;

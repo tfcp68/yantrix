@@ -16,6 +16,9 @@ When an `FSM` enters a `State` with an `effect/` declaration, its `Event Adapter
 The optional key list copies values from the new `Context` into `Event Meta`. Within a diagram, every `effect/`
 or `emit/` that produces that `Event` must supply the same named keys. Their order can differ.
 
+A [`+ByPass` `State`](100_data_objects.md#bypass) follows the same entry rule. Its `Effect` receives the `Event Meta`
+from that `State`'s updated `Context`, even after the `FSM` has advanced to the next `State`.
+
 In `SaveFlow`, the `saveRequested` `Event` supplies `itemId` to the `Save` `Action`. On entry to `SAVED`, the `Reducer`
 copies `itemId` from the `Action Payload` into `Context`. The `Event Adapter` then emits `itemSaved` with that value
 in `Event Meta`.
