@@ -22,16 +22,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Set up swap space
-        if: runner.os == 'Linux'
-        uses: pierotofy/set-swap-space@v1.0
-        with:
-          swap-size-gb: 10
-
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Set up swap space
+        run: bash .github/scripts/setup-swap.sh
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
