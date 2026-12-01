@@ -41,6 +41,10 @@ The reducer maps source values to target properties in order. With two source va
 #{ property1, property2, property3 } <= #property2, #property3
 ```
 
+For an incoming context of `{ property1: 11, property2: 22, property3: 33 }`, this sets `property1` to 22 and
+`property2` to 33. With this reducer alone, JavaScript and TypeScript (class and pure) omit `property3` from the
+new context. Python keeps its incoming value of 33. To keep it in all five dialects, add `#property3` as a third source.
+
 ```
 #{ property1, property2, property3 } <= $payloadA, $payloadB, $payloadC
 ```

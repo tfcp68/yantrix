@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { generateAutomataFromStateDiagram, ModuleNames } from '@yantrix/codegen';
 import { builtInFunctions, ReservedInternalFunctionNames } from '@yantrix/core';
 import { createStateDiagram, parseStateDiagram, TActionWithParams } from '@yantrix/mermaid-parser';
 import { getAllReferencedFunctions, getDefineStatements, getInjectStatements, parseYantrix } from '@yantrix/yantrix-parser';
@@ -19,7 +20,7 @@ const invalidReducer = {
 
 function readExamples(file: string) {
 	const markdown = fs.readFileSync(path.join(docs, file), 'utf8');
-	const examples: { label: string; file: string; diagram: boolean; source: string }[] = [];
+	const examples: { label: string; file: string; kind: 'diagram' | 'fragment' | 'note'; source: string }[] = [];
 	visit(fromMarkdown(markdown), 'code', (node) => {
 		const language = node.lang;
 		if (language && !['mermaid', 'text', 'yantrix'].includes(language)) return;
@@ -28,16 +29,18 @@ function readExamples(file: string) {
 		const stateDiagram = /^\s*stateDiagram-v2\b/m.test(source);
 		if (language === 'mermaid' && !stateDiagram) return;
 		if (stateDiagram) {
-			examples.push({ label, file, diagram: true, source });
+			const kind = /^\s*%% Yantrix fragment: states only\s*$/m.test(source) ? 'fragment' : 'diagram';
+			examples.push({ label, file, kind, source });
 		} else if (/^(?:direction\s+(?:LR|TB|TD|BT|RL)\b|note\s+(?:left|right)\s+of\b)/i.test(source)) {
 			// Headerless Mermaid examples show a direction or one or more complete note blocks.
-			examples.push({ label, file, diagram: true, source: `stateDiagram-v2\n${source}` });
+			const kind = /^note\s/i.test(source) ? 'fragment' : 'diagram';
+			examples.push({ label, file, kind, source: `stateDiagram-v2\n${source}` });
 		} else if (file.startsWith('syntax/') && /^\w+\s*\(/.test(source)) {
-			examples.push({ label, file, diagram: false, source: `=${source}?` });
+			examples.push({ label, file, kind: 'note', source: `=${source}?` });
 		} else if (file.startsWith('syntax/') || language === 'yantrix'
 			|| /^(?:#\s*[({]|\+\w|(?:emit|subscribe|effect|define|inject)\/|'''|=)/.test(source)) {
 			// In the syntax reference host code and formal grammar have their own fence languages.
-			examples.push({ label, file, diagram: false, source });
+			examples.push({ label, file, kind: 'note', source });
 		}
 	});
 	return examples;
@@ -55,15 +58,21 @@ it('keeps the documented reducer arity error as an explicit negative example', (
 	expect(negative).toHaveLength(1);
 });
 
-it.each(snippets)('parses $label', async ({ file, source, diagram }) => {
+it.each(snippets)('validates $kind in $label', async ({ file, source, kind }) => {
 	if (file === invalidReducer.file && source === invalidReducer.source) {
 		expect(() => parseYantrix(source)).toThrow(invalidReducer.error);
 		return;
 	}
 	const notes = [];
-	if (diagram) {
+	if (kind !== 'note') {
 		const parsed = await parseStateDiagram(source);
-		await createStateDiagram(parsed);
+		const diagram = await createStateDiagram(parsed);
+		if (kind === 'diagram') {
+			await generateAutomataFromStateDiagram(diagram, { className: 'DocsExample', outLang: ModuleNames.TypeScript });
+		} else {
+			// A states-only inventory or standalone note cannot describe executable transitions.
+			expect(parsed.actions, 'Use a full diagram for a transition example').toHaveLength(0);
+		}
 		for (const { text } of parsed.notes) notes.push(...text.map(parseYantrix));
 		// Inspect the parsed edges directly so even choices without an incoming edge get checked.
 		const choices = new Set(parsed.choices.map(({ id }) => id));
