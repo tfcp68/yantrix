@@ -8,9 +8,10 @@ function getEventAdapterModel(props: {
 	actionDictionary: BasicActionDictionary;
 	eventDictionary: BasicEventDictionary;
 	expressions: TExpressionRecord;
+	emitterExpressions: TExpressionRecord;
 }) {
 	return {
-		emitters: getEventEmittersModel(props),
+		emitters: getEventEmittersModel({ diagram: props.diagram, expressions: props.emitterExpressions }),
 		listeners: getEventListenersModel(props),
 	};
 }

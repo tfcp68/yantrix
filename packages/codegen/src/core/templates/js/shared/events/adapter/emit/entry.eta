@@ -1,6 +1,6 @@
 <% for (const eventCode of it.emitter.events) { %>
 eventAdapter.addEventEmitter(
   statesDictionary["<%~ it.emitter.stateId %>"],
-  ({ context: prevContext }) => (<%~ include('code', { eventCode }) %>),
+  ({ state: _entryState, context: prevContext }) => (<%~ include('code', { eventCode }) %>),
 );
 <% } %>

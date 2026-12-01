@@ -52,4 +52,7 @@ flowchart LR
 Each entered `State`, including a [`+ByPass` `State`](100_data_objects.md#bypass), contributes its declared `Events`
 in declaration order using its own updated `Context`. The `FSM` installs the final `State` before publishing the batch.
 
+In `Event Meta` built by `emit/`, `_currentStateName()` and `_currentStateId()` identify the `State` that emitted the
+`Event`. In `A -> B -> C`, an emitter on B reads B, even though subscribers see C as the installed `State`.
+
 See [Events](200_events.md) and [Event Model](../concepts/300_event_model.md).

@@ -127,6 +127,9 @@ contains(var, substring = 'searchString')
 
 ## Built-Ins: Internals
 
+In `Event Meta` built by `emit/`, `_currentStateName()` and `_currentStateId()` identify the `State` that emitted the
+`Event`. In `A -> B -> C`, an emitter on B reads B, even though subscribers see C as the installed `State`.
+
 | Function(s) |                       Signature                       |                                      Context                                      | Returns                                                                                                  |
 | :---------- | :---------------------------------------------------: | :---------------------------------------------------------------------------------: | -------------------------------------------------------------------------------------------------------- |
 | `_currentStateName`  | () => **String**   | `FSM` | returns current state string name, as described in the source diagram |

@@ -23,23 +23,23 @@ end note
 note right of First
 +ByPass
 #{marker} <= $marker
-emit/enteredFirst ($marker) <= #{marker}
-emit/anotherFirst ($marker) <= #{marker}
+emit/enteredFirst ($marker, $stateName=_currentStateName(), $stateId=_currentStateId()) <= #{marker}
+emit/anotherFirst ($marker, $stateName=_currentStateName(), $stateId=_currentStateId()) <= #{marker}
 end note
 note right of Second
 +ByPass
 #{marker} <= add(#marker,10)
-emit/enteredSecond ($marker) <= #{marker}
+emit/enteredSecond ($marker, $stateName=_currentStateName(), $stateId=_currentStateId()) <= #{marker}
 end note
 note right of Done
 #{marker} <= add(#marker,10)
-emit/finished ($marker) <= #{marker}
+emit/finished ($marker, $stateName=_currentStateName(), $stateId=_currentStateId()) <= #{marker}
 end note`;
 
 const fixtures = fileURLToPath(new URL('./fixtures/', import.meta.url));
 
-type TEventValue = { event: number; meta: { marker: number } };
-type TEntry = [string, number];
+type TEventValue = { event: number; meta: { marker: number; stateName: string; stateId: number } };
+type TEntry = [event: string, marker: number, stateName: string, stateFromId: string];
 type TSnapshot = { state: string; marker: number };
 type TBatch = { entries: TEntry[]; visible: TSnapshot };
 
@@ -56,7 +56,12 @@ async function runJavaScript(file: string) {
 		const { state, context } = machine.getContext();
 		return { state: stateNames.get(state)!, marker: context.marker };
 	};
-	const entry = ({ event, meta }: TEventValue): TEntry => [eventNames.get(event)!, meta.marker];
+	const entry = ({ event, meta }: TEventValue): TEntry => [
+		eventNames.get(event)!,
+		meta.marker,
+		meta.stateName,
+		stateNames.get(meta.stateId)!,
+	];
 	const batches: TBatch[] = [];
 	const deliveries: TEntry[] = [];
 	const unsubscribe = machine.onEmittedEvents((events: TEventValue[]) => {
@@ -84,7 +89,12 @@ async function runJavaScript(file: string) {
 }
 
 function entries(marker: number): TEntry[] {
-	return [['enteredFirst', marker], ['anotherFirst', marker], ['enteredSecond', marker + 10], ['finished', marker + 20]];
+	return [
+		['enteredFirst', marker, 'First', 'First'],
+		['anotherFirst', marker, 'First', 'First'],
+		['enteredSecond', marker + 10, 'Second', 'Second'],
+		['finished', marker + 20, 'Done', 'Done'],
+	];
 }
 
 describe.each([

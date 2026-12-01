@@ -7,6 +7,7 @@ import { expressionsSerializer } from './serializer';
 export function setupExpressions(props: {
 	constants: TConstants | null;
 	hasTypes?: boolean;
+	stateRef?: string;
 }): TExpressionRecord {
 	const expressionRecord: TExpressionRecord = {
 		array: () => '[]',
@@ -114,7 +115,7 @@ export function setupExpressions(props: {
 					`Max level of nested functions reached ${MAX_NESTED_FUNC_LEVEL}`,
 				);
 			}
-			return expressionsSerializer.getFunctionFromDictionary(FunctionName, props.hasTypes).concat(
+			return expressionsSerializer.getFunctionFromDictionary(FunctionName, props.hasTypes, props.stateRef).concat(
 				`(${res.join(',')})`,
 			);
 		};

@@ -11,11 +11,12 @@ function getDefaultPropertyContext(path: string, identifier: string, expression?
 	return rendered.trim();
 }
 
-function getFunctionFromDictionary(name: string, hasTypes?: boolean) {
+function getFunctionFromDictionary(name: string, hasTypes?: boolean, stateRef?: string) {
 	if (ReservedInternalFunctionNames.includes(name)) {
 		const expr = eta.render('js/shared/expressions/internalExpression', {
 			functionName: name,
 			automataRef: '_automata',
+			stateRef,
 			actionsDictionaryRef: 'actionsDictionary',
 			statesDictionaryRef: 'statesDictionary',
 		});

@@ -3,7 +3,6 @@ import { ICodegen, TGetCodeOptionsMap, TModuleParams } from '../../../types/comm
 import { eta } from '../../eta';
 import { ModuleNames } from '../index';
 import { JavaScriptCodegen } from '../JavaScript';
-import { JavaScriptCompiler } from '../JavaScript/JavaScriptCompiler';
 import { TEventEmitterVM, TEventListenerVM } from '../JavaScript/JavaScriptCompiler/events/core';
 
 function getEventMetaContracts(emitters: TEventEmitterVM[], listeners: TEventListenerVM[]) {
@@ -38,15 +37,11 @@ function getEventMetaContracts(emitters: TEventEmitterVM[], listeners: TEventLis
 
 export class TypeScriptCodegen extends JavaScriptCodegen implements ICodegen<typeof ModuleNames.TypeScript> {
 	constructor(params: TModuleParams) {
-		super(params);
+		super(params, true);
 		this.imports['@yantrix/core']!.push('TAutomataBaseActionType', 'TAutomataBaseStateType');
 		if (this.effectDeclarations.length > 0) {
 			this.imports['@yantrix/core']!.push('TEffectMatrixEntry', 'TEffectMatrix');
 		}
-		this.expressions = JavaScriptCompiler.expressions.functions.setupExpressions({
-			constants: this.constants,
-			hasTypes: true,
-		});
 	}
 
 	protected override buildTemplateModel(className: string, eventBusOrder?: TEventBusOrder) {

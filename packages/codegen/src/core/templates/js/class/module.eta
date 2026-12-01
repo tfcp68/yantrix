@@ -5,7 +5,8 @@ export class <%~ it.className %> extends GenericAutomata {
 <%~ include('static', it) %>
 
   constructor() {
-    super(create<%~ it.className %>EventAdapter());
+    super();
+    this.setEventAdapter(create<%~ it.className %>EventAdapter(this));
     this.init({
       state: <%~ it.initialStateValue %>,
       context: <%~ (it.initialContext === undefined ? 'null' : JSON.stringify(it.initialContext ?? null)) %>,

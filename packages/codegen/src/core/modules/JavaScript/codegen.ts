@@ -41,6 +41,7 @@ export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript
 	dependencyGraph: Map<string, Set<string>>;
 	constants: TConstants | null;
 	expressions: TExpressionRecord;
+	private readonly emitterExpressions: TExpressionRecord;
 	injectedPath: TNullable<string> = null;
 	injectedFunctions: TUserFunctionsDict;
 	effectDeclarations: TEffectDeclarationIR[];
@@ -57,7 +58,7 @@ export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript
 		],
 	};
 
-	constructor({ diagram, constants, injectedFunctions }: TModuleParams) {
+	constructor({ diagram, constants, injectedFunctions }: TModuleParams, hasTypes = false) {
 		this.stateDictionary = new BasicStateDictionary();
 		this.actionDictionary = new BasicActionDictionary();
 		this.eventDictionary = new BasicEventDictionary();
@@ -69,9 +70,9 @@ export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript
 		this.defines = diagram.states.flatMap(state => state.notes ? getDefineStatements(state.notes) : []);
 		this.injects = diagram.states.flatMap(state => state.notes ? getInjectStatements(state.notes) : []);
 
-		this.expressions = JavaScriptCompiler.expressions.functions.setupExpressions({
-			constants: this.constants,
-		});
+		const expressionOptions = { constants, hasTypes };
+		this.expressions = JavaScriptCompiler.expressions.functions.setupExpressions(expressionOptions);
+		this.emitterExpressions = JavaScriptCompiler.expressions.functions.setupExpressions({ ...expressionOptions, stateRef: '_entryState' });
 
 		const buildDependencyGraphResult = JavaScriptCompiler.imports.functions.buildDependencyGraph({
 			dependencyGraph: new Map(),
@@ -129,6 +130,7 @@ export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript
 			actionDictionary: this.actionDictionary,
 			eventDictionary: this.eventDictionary,
 			expressions: this.expressions,
+			emitterExpressions: this.emitterExpressions,
 		});
 		JavaScriptCompiler.effects.functions.validateEffectProducers(this.effectDeclarations, eventAdapter.emitters);
 		assertListenerFields(this.diagram);

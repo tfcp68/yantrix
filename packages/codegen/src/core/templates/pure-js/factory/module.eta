@@ -13,7 +13,6 @@ export function create<%~ it.className %>() {
   let _paused = false;
   let _disabled = false;
   let _queue = [];
-  const eventAdapter = create<%~ it.className %>EventAdapter();
   const emissionListeners = new Set();
 
   const _getNew = (localAction, localState, localContext, localPayload) => {
@@ -115,13 +114,14 @@ export function create<%~ it.className %>() {
     enable,
     disable,
     destroy,
-    eventAdapter,
     onEmittedEvents(listener) {
       emissionListeners.add(listener);
       return () => { emissionListeners.delete(listener); };
     },
   };
 
+  const eventAdapter = create<%~ it.className %>EventAdapter(instance);
+  instance.eventAdapter = eventAdapter;
   const initialContext = reducer[_state](_context, {}, functionDictionary, instance);
   _context = Object.assign({}, _context, initialContext);
   return instance;

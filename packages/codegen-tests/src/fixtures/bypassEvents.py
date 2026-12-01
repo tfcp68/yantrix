@@ -20,7 +20,8 @@ def run(module):
         return {'state': state_names[current['state']], 'marker': current['context']['marker']}
 
     def entry(event):
-        return [event_names[event['event']], event['meta']['marker']]
+        meta = event['meta']
+        return [event_names[event['event']], meta['marker'], meta['stateName'], state_names.get(meta['stateId'])]
 
     def go(marker):
         machine['dispatch']({'action': module['actions_dictionary']['Go'], 'payload': {'marker': marker}})
