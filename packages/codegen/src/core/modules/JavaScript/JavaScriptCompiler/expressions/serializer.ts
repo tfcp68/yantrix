@@ -11,21 +11,26 @@ function getDefaultPropertyContext(path: string, identifier: string, expression?
 	return rendered.trim();
 }
 
-export type TEmitterExpressionContext = { bypassActionId: number | undefined };
+export type TExpressionOptions = {
+	hasTypes?: boolean;
+	emitter?: boolean;
+	bypassActionId?: number;
+};
 
-function getFunctionFromDictionary(name: string, hasTypes?: boolean, emitter?: TEmitterExpressionContext) {
+function getFunctionFromDictionary(name: string, options: TExpressionOptions) {
 	if (ReservedInternalFunctionNames.includes(name)) {
 		const expr = eta.render('js/shared/expressions/internalExpression', {
 			functionName: name,
 			automataRef: '_automata',
-			emitter,
+			emitter: options.emitter,
+			bypassActionId: options.bypassActionId,
 			actionsDictionaryRef: 'actionsDictionary',
 			statesDictionaryRef: 'statesDictionary',
 		});
 		if (expr == null) throw new Error(`Eta render returned null for internalExpression: ${name}`);
 		return `(() => ${expr.trim()})`;
 	}
-	return `functionDictionary.get('${name}')${hasTypes ? '!' : ''}`;
+	return `functionDictionary.get('${name}')${options.hasTypes ? '!' : ''}`;
 }
 
 export const expressionsSerializer = {

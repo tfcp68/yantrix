@@ -23,6 +23,7 @@ note right of Idle
 +Init
 #{marker} <= add(0,0)
 emit/boot ($born=inc(0))
+subscribe/inspect Go ($name=_currentActionName(), $id=_currentActionId())
 end note
 note right of First
 +ByPass
@@ -51,7 +52,7 @@ check --> Walk: isLess(#count,#stop)
 check --> Done: isEqual(#count,#finish)
 note right of Idle
 +Init
-#{count} <= add(0,0)
+#{count,entryEpoch} <= add(0,0), _currentEpoch()
 end note
 note right of Ready
 #{count} <= add(0,0)
@@ -59,6 +60,7 @@ end note
 note right of Walk
 +ByPass
 #{count,stop,finish} <= inc(#count), coalesce($stop,#stop), coalesce($finish,#finish)
+#{entryEpoch} <= _currentEpoch()
 emit/visit ($count) <= #{count}
 end note`;
 
@@ -117,6 +119,7 @@ async function runJavaScript(file: string) {
 		for (const id of eventNames.keys()) bus.subscribe(id, (event: TEventValue) => deliveries.push(entry(event)));
 		go(4);
 		await bus.whenIdle?.();
+		const [inspection] = machine.eventAdapter.handleEvent({ event: mod.eventDictionary.inspect, meta: {} });
 		machine.pause();
 		go(6);
 		go(8, 'Again');
@@ -126,7 +129,7 @@ async function runJavaScript(file: string) {
 		await bus.whenIdle?.();
 		go(10); // Neither branch matches the marker of 20 in Second.
 		await bus.whenIdle?.();
-		return { ranBootEmitter, paused, batches, deliveries };
+		return { ranBootEmitter, inspected: inspection.payload, paused, batches, deliveries };
 	} finally {
 		unsubscribe();
 		cleanup();
@@ -187,8 +190,10 @@ async function runLoop(file: string) {
 				error,
 				state: stateNames.get(state),
 				count: context.count,
+				entryEpoch: context.entryEpoch,
 				action: machine.lastAction,
 				cycle: machine.currentCycle,
+				epoch: mod.getEpoch(),
 				batches: batches.splice(0),
 			});
 		}
@@ -222,6 +227,7 @@ describe.each([
 		];
 		expect(observed).toEqual({
 			ranBootEmitter: false,
+			inspected: { name: '[-]', id: actionIds['[-]'] },
 			paused: { state: 'Done', marker: 24, batches: 1, deliveries: 4 },
 			batches,
 			deliveries: batches.flatMap(batch => order === 'fifo' ? batch.entries : [...batch.entries].reverse()),
@@ -240,10 +246,39 @@ describe.each([
 			}))
 			: await runLoop(file);
 		const visits = Array.from({ length: 513 }, (_, i) => i + 1);
+		// Prepare reduces before Run overflows. Retrying Prepare advances the epoch to 2 as Run starts, then Run commits at 3.
+		const automatic = actionIds['[-]'];
 		expect(runs).toEqual([
-			{ error: expect.stringContaining('Walk'), state: 'Idle', count: 0, action: null, cycle: 1, batches: [] },
-			{ error: null, state: 'Done', count: 512, action: actionIds['[-]'], cycle: 2, batches: [visits.slice(0, 512)] },
-			{ error: null, state: 'Walk', count: 513, action: actionIds['[-]'], cycle: 4, batches: [visits] },
+			{
+				error: expect.stringContaining('Walk'),
+				state: 'Idle',
+				count: 0,
+				action: null,
+				cycle: 1,
+				entryEpoch: 1,
+				epoch: 1,
+				batches: [],
+			},
+			{
+				error: null,
+				state: 'Done',
+				count: 512,
+				action: automatic,
+				cycle: 2,
+				entryEpoch: 2,
+				epoch: 3,
+				batches: [visits.slice(0, 512)],
+			},
+			{
+				error: null,
+				state: 'Walk',
+				count: 513,
+				action: automatic,
+				cycle: 4,
+				entryEpoch: 4,
+				epoch: 5,
+				batches: [visits],
+			},
 		]);
 		expect(runs[0].error).toContain('512');
 	});

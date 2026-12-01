@@ -153,6 +153,9 @@ export type TAutomataEvent<
 	PayloadType extends { [K in ActionType]: any } = Record<ActionType, any>,
 > = TAutomataStateContext<StateType, ContextType> & TAutomataActionPayload<ActionType, PayloadType>;
 
+/** Shared counter captured by a generated module's _currentEpoch(). */
+export type TAutomataEpochCounter = { val: number };
+
 /**
  * Represents a reducer function for an automata,
  * used for changing the state upon the dispatch of a certain `Action`.
@@ -165,6 +168,7 @@ export type TAutomataEvent<
  * @param params - The event parameters.
  * @param recordIntermediate - Append a bypass entry to the pending batch in traversal order.
  * A reducer may return intermediateStates instead when called without this callback.
+ * @param advanceEpoch - Increment a module's epoch as part of this reduction batch.
  * @returns The new state that the automata should enter and its updated context.
  */
 export type TAutomataReducer<
@@ -176,6 +180,7 @@ export type TAutomataReducer<
 > = (
 	params: TAutomataEvent<StateType, ActionType, ContextType, PayloadType>,
 	recordIntermediate?: (entry: TAutomataTransitionEntry<StateType, ContextType, ActionType>) => void,
+	advanceEpoch?: (epoch: TAutomataEpochCounter) => void,
 ) => TAutomataTransitionEntry<NewStateType, ContextType, ActionType> & {
 	/** Set to false when the action does not match a transition, including a failed guard. */
 	transitioned?: boolean;

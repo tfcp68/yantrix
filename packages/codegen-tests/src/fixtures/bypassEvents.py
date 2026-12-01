@@ -33,13 +33,15 @@ def run(module):
         for event_id in event_names:
             bus.subscribe(event_id, lambda event: deliveries.append(entry(event)))
         go(4)
+        inspection, = machine['event_adapter'].handle_event({'event': module['event_dictionary']['inspect'], 'meta': {}})
         machine['pause']()
         go(6)
         go(8, 'Again')
         paused = {**snapshot(), 'batches': len(batches), 'deliveries': len(deliveries)}
         machine['resume']()
         go(10)
-        return {'ranBootEmitter': boot.called, 'paused': paused, 'batches': batches, 'deliveries': deliveries}
+        return {'ranBootEmitter': boot.called, 'inspected': inspection['payload'], 'paused': paused,
+                'batches': batches, 'deliveries': deliveries}
     finally:
         unsubscribe()
         cleanup()
@@ -70,7 +72,8 @@ def run_loop(module, commands):
             snapshot = machine['get_context']()
             results.append({
                 'error': error, 'state': states[snapshot['state']], 'count': snapshot['context']['count'],
-                'action': machine['last_action'](), 'cycle': machine['current_cycle'](), 'batches': list(batches),
+                'entryEpoch': snapshot['context']['entryEpoch'], 'action': machine['last_action'](), 'cycle': machine['current_cycle'](),
+                'epoch': module['get_epoch'](), 'batches': list(batches),
             })
             batches.clear()
         return results

@@ -1,6 +1,10 @@
-<% if (it.hasTypes) { %>((input: TRootReducerInput, recordIntermediate?: (entry: TTransitionEntry) => void): TRootReducerOutput => {
+<% if (it.hasTypes) { %>((
+  input: TRootReducerInput,
+  recordIntermediate?: (entry: TTransitionEntry) => void,
+  advanceEpoch = incrementEpoch,
+): TRootReducerOutput => {
   const { action, context, payload, state } = input;
-<% } else { %>({ action, context, payload, state }, recordIntermediate) => {<% } %>
+<% } else { %>({ action, context, payload, state }, recordIntermediate, advanceEpoch = incrementEpoch) => {<% } %>
   if (<% if (it.hasTypes) { %>action === null || state === null<% } else { %>!action || !state<% } %> || payload === null) return { state: <% if (it.hasTypes) { %>(state ?? 0)<% } else { %>state<% } %>, context, transitioned: false };
 
   if (!this.isKeyOf(state, actionToStateFromStateDict)) throw new Error("Invalid state, maybe machine isn't running.");
@@ -23,7 +27,7 @@
     localCtx = next;
   }
 
-  incrementEpoch();
+  advanceEpoch(epoch);
 
   return intermediateStates ? { ...localCtx, intermediateStates } : localCtx;
 <% if (it.hasTypes) { %>})<% } else { %>}<% } %>

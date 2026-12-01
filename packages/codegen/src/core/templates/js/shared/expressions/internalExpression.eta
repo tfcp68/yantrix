@@ -10,8 +10,8 @@ switch (it.functionName) {
   case '_currentActionName':
     result = '(Object.entries(' + it.actionsDictionaryRef + ').find(([, id]) => id === ' + actionRef + ')?.[0] ?? null)';
     // Standalone dialects omit the automatic action from the public dictionary.
-    if (it.emitter?.bypassActionId != null)
-      result = '(' + actionRef + ' === ' + it.emitter.bypassActionId + " ? '[-]' : " + result + ')';
+    if (it.bypassActionId != null)
+      result = '(' + actionRef + ' === ' + it.bypassActionId + " ? '[-]' : " + result + ')';
     break;
   case '_currentCycle':      result = it.emitter ? '_entryCycle' : '(' + it.automataRef + '?.currentCycle ?? null)'; break;
   case '_currentTimestamp':  result = '_getCurrentTimestamp()'; break;

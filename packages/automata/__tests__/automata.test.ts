@@ -534,7 +534,11 @@ describe(`automata`, () => {
 
 			sampleInstance.enable().resume();
 			expect(reducer).toHaveBeenCalledTimes(1);
-			expect(reducer).toHaveBeenCalledWith({ ...sampleAction, ...state }, expect.any(Function));
+			expect(reducer).toHaveBeenCalledWith(
+				{ ...sampleAction, ...state },
+				expect.any(Function),
+				expect.any(Function),
+			);
 			expect(sampleInstance.getContext()).toEqual(reducer.mock.results[0]?.value);
 		});
 
@@ -560,6 +564,29 @@ describe(`automata`, () => {
 			expect(sampleInstance.getContext()).toEqual(state);
 			expect(sampleInstance.getActionQueue()).toEqual([sampleAction, secondAction]);
 			expect(emit).not.toHaveBeenCalled();
+		});
+
+		it('keeps the epoch advance from a nested dispatch when final State validation fails', () => {
+			const epoch = { val: 1 };
+			const nested = new AutomataTest().init({
+				...state,
+				rootReducer: (_input, _record, advanceEpoch) => {
+					advanceEpoch?.(epoch);
+					return { state: 200, context: null };
+				},
+			});
+			sampleInstance.init({
+				...state,
+				rootReducer: (_input, _record, advanceEpoch) => {
+					advanceEpoch?.(epoch);
+					nested.dispatch(sampleAction);
+					return { state: -1, context: null };
+				},
+			});
+			expect(() => sampleInstance.dispatch(sampleAction)).toThrow('Invalid Reduced State');
+			expect(sampleInstance.getContext()).toEqual(state);
+			expect(nested.state).toBe(200);
+			expect(epoch.val).toBe(2);
 		});
 
 		it('rejects an invalid intermediate State before installing or publishing any entry', () => {

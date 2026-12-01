@@ -71,11 +71,15 @@ export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript
 		this.injects = diagram.states.flatMap(state => state.notes ? getInjectStatements(state.notes) : []);
 
 		fillDictionaries(diagram, this.stateDictionary, this.actionDictionary, this.eventDictionary);
-		const expressionOptions = { constants, hasTypes };
+		const expressionOptions = {
+			constants,
+			hasTypes,
+			bypassActionId: this.actionDictionary.getDictionary()[ByPassAction],
+		};
 		this.expressions = JavaScriptCompiler.expressions.functions.setupExpressions(expressionOptions);
 		this.emitterExpressions = JavaScriptCompiler.expressions.functions.setupExpressions({
 			...expressionOptions,
-			emitter: { bypassActionId: this.actionDictionary.getDictionary()[ByPassAction] },
+			emitter: true,
 		});
 
 		const buildDependencyGraphResult = JavaScriptCompiler.imports.functions.buildDependencyGraph({

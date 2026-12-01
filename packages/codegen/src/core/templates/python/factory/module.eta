@@ -3,11 +3,9 @@
 _epoch = [1]
 _known_actions = frozenset(actions_dictionary.values())
 _state_names = {value: name for name, value in states_dictionary.items()}
-<% if (it.python.events.emitters.length) { %>
 _action_names = {value: name for name, value in actions_dictionary.items()}
 <% if (it.python.byPassedList.length) { %>
 _action_names[<%~ it.python.byPassActionValue %>] = '[-]'
-<% } %>
 <% } %>
 _MAX_BYPASS_STEPS = <%~ it.maxBypassSteps + '\n' %>
 
@@ -48,7 +46,7 @@ def <%~ it.python.snakeName %>():
         '_currentStateId': lambda: _state[0],
         '_currentActionId': lambda: _last_action[0],
         '_currentStateName': lambda: _state_names.get(_state[0]),
-        '_currentActionName': lambda: next((name for name, value in actions_dictionary.items() if value == _last_action[0]), None),
+        '_currentActionName': lambda: _action_names.get(_last_action[0]),
     })
     _context[0] = reducer[_state[0]](_context[0], {}, function_dictionary)
 <%~ include('../events/adapter/module', it) %>
@@ -101,19 +99,22 @@ def <%~ it.python.snakeName %>():
             transitions.append(bypassed)
             local_ctx = bypassed
             bypass_steps += 1
-        _epoch[0] += 1
         return local_ctx
 
     def _commit(actions, count_dispatch):
         snapshot = {'state': _state[0], 'context': _context[0]}
         transitions = []
         previous_action = _last_action[0]
+        reduced_actions = 0
         try:
             for action in actions:
                 next_snapshot = _reduce_action(snapshot, action, transitions)
                 if next_snapshot is not None:
                     snapshot = next_snapshot
+                    _epoch[0] += 1
+                    reduced_actions += 1
         except Exception:
+            _epoch[0] -= reduced_actions
             _last_action[0] = previous_action
             raise
         _state[0], _context[0] = snapshot['state'], snapshot['context']

@@ -1,7 +1,7 @@
 const byPassedStates = new Set<% if (it.hasTypes) { %><number><% } %>([<%~ (it.dictionaries.byPassedList ?? []).join(',') %>]);
 
 const epoch = { val: 1 };
-const incrementEpoch = () => { epoch.val++ };
+const incrementEpoch = (counter<% if (it.hasTypes) { %>: typeof epoch<% } %>) => { counter.val++; };
 export const getEpoch = () => epoch.val;
 
 export const _getCurrentTimestamp = () => {

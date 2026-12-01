@@ -6,6 +6,7 @@ import {
 	TAutomataBaseActionType,
 	TAutomataBaseEventType,
 	TAutomataBaseStateType,
+	TAutomataEpochCounter,
 	TAutomataEventStack,
 	TAutomataParams,
 	TAutomataQueue,
@@ -270,6 +271,7 @@ export function createAutomata<
 			#reduceAction(
 				action: TAutomataActionPayload<ActionType, PayloadType>,
 				previous: TAutomataStateContext<StateType, ContextType>,
+				advanceEpoch: (epoch: TAutomataEpochCounter) => void,
 				transitions?: TEntry[],
 			): TAutomataStateContext<StateType, ContextType> {
 				if (!this.#rootReducer)
@@ -283,7 +285,7 @@ export function createAutomata<
 						: { ...entry, action: entryAction, cycle });
 				};
 				const firstEntry = transitions?.length ?? 0;
-				const result = this.#rootReducer({ ...action, ...previous }, recordIntermediate);
+				const result = this.#rootReducer({ ...action, ...previous }, recordIntermediate, advanceEpoch);
 				if (!result || !this.validateState(result.state))
 					throw new Error(`Invalid Reduced State: ${result}`);
 				const next = { state: result.state, context: result.context };
@@ -308,14 +310,21 @@ export function createAutomata<
 				if (!this.#rootReducer)
 					throw new Error('Root Reducer is not defined. Please init the Instance with a rootReducer.');
 				const previousAction = this.#lastAction;
+				const epochAdvances = new Map<TAutomataEpochCounter, number>();
+				const advanceEpoch = (epoch: TAutomataEpochCounter) => {
+					epoch.val++;
+					epochAdvances.set(epoch, (epochAdvances.get(epoch) ?? 0) + 1);
+				};
 				try {
 					for (const action of actions) {
 						this.#validateActionPayload(action);
-						state = this.#reduceAction(action, state, transitions);
+						state = this.#reduceAction(action, state, advanceEpoch, transitions);
 					}
-					return dispatched ? this.#reduceAction(dispatched, state, transitions) : state;
+					return dispatched ? this.#reduceAction(dispatched, state, advanceEpoch, transitions) : state;
 				} catch (error) {
 					this.#lastAction = previousAction;
+					// Subtract our increments so a nested dispatch keeps its own committed epoch advances.
+					for (const [epoch, count] of epochAdvances) epoch.val -= count;
 					throw error;
 				}
 			}

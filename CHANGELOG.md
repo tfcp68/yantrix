@@ -58,6 +58,8 @@ Regenerating a diagram with `emit/` or a supported `effect/` on a `+ByPass` `Sta
 `+ByPass` starts the next transition automatically. Each entered `State` contributes its `Events` in entry order
 using its own updated `Context`. The `FSM` publishes the batch after installing the final `State`.
 
+Fixed a `ReferenceError` when calling FSM lifecycle functions in JavaScript and TypeScript `subscribe/` and `emit/` expressions.
+
 Inside `emit/`, `_currentStateName()` and `_currentStateId()` now identify the emitting `State`, including during queue replay.
 `_currentActionName()` and `_currentActionId()` identify the `Action` that entered it, and `_currentCycle()` reads the cycle when its `Reducer` ran.
 

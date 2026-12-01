@@ -58,7 +58,6 @@ export function create<%~ it.className %>() {
       transitions.push(next);
       localCtx = next;
     }
-    incrementEpoch();
     return localCtx;
   };
 
@@ -66,11 +65,17 @@ export function create<%~ it.className %>() {
     let snapshot = { state: _state, context: _context };
     const transitions = [];
     const previousAction = _lastAction;
+    let epochIncrements = 0;
     try {
       for (const action of actions) {
-        snapshot = _transition(snapshot, action, transitions) ?? snapshot;
+        const next = _transition(snapshot, action, transitions);
+        if (!next) continue;
+        snapshot = next;
+        incrementEpoch();
+        epochIncrements++;
       }
     } catch (error) {
+      epoch.val -= epochIncrements;
       _lastAction = previousAction;
       throw error;
     }
