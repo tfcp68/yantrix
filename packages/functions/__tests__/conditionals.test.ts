@@ -90,3 +90,19 @@ describe('function Tests', () => {
 		});
 	});
 });
+
+describe('binary conditions', () => {
+	it('accepts a missing condition and rejects values outside the Binary domain', () => {
+		expect(builtInFunctions.if(undefined, 'yes', 'no')).toBe('no');
+		expect(builtInFunctions.case(undefined, 'yes', 'no')).toBe('no');
+		for (const value of ['1', {}, [], Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+			expect(() => builtInFunctions.if(value, 'yes', 'no')).toThrow(/valid binary/);
+			expect(() => builtInFunctions.case<unknown>(value, 'yes', 'no')).toThrow(/valid binary/);
+		}
+	});
+
+	it('only checks condition positions and returns a matched value unchanged', () => {
+		expect(builtInFunctions.if(0.75)).toBe(0.75);
+		expect(builtInFunctions.case(false, true, 0.25, true, 0.5, false, true)).toBe(false);
+	});
+});

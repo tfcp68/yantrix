@@ -57,6 +57,9 @@ Stores support opt-in snapshot freezing and JSON validation. Multi-file output s
 
 ### Breaking changes in 0.6.0
 
+`if`, `case` and fork guards now follow the [Binary rules](docs/syntax/120_values_and_constants.md#binary). Finite numbers at or above `0.5` select the true branch. Booleans retain their value, and null or a missing value selects the false branch. `NaN`, `+Infinity` and `-Infinity` raise a Binary argument error.
+Previously JS/TS `if` used JavaScript truthiness, `case` required booleans and fork guards matched only `true`. Python `if` and fork guards used Python truthiness, and `case` treated only booleans as scalar conditions. Regenerate machines to update their guards. Where every nonzero number should match, use `not(isEqual($value, 0))`. For strings or collections use an explicit comparison or membership predicate.
+
 Regenerating a diagram with `emit/` or a supported `effect/` on a `+ByPass` `State` now publishes those `Events`.
 `+ByPass` starts the next transition automatically. Each entered `State` contributes its `Events` in entry order
 using its own updated `Context`. The `FSM` publishes the batch after installing the final `State`.

@@ -2,6 +2,7 @@
 
 from typing import Any, List, Optional, Tuple, Union, TypeVar
 import random as _random_stdlib
+from math import isfinite
 from typing import Any, List, Union, TypeVar
 import math
 from typing import Any, List, Tuple, TypeVar, Union, Optional
@@ -30,12 +31,22 @@ def _deep_has(obj, path):
     return _deep_get(obj, path, _sentinel) is not _sentinel
 
 
+def _to_binary(value):
+    if value is None:
+        return False
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int) or (isinstance(value, float) and isfinite(value)):
+        return value >= 0.5
+    raise TypeError('Argument must be provided and be a valid binary')
+
+
 def _flatten_pairs(input_):
     if not isinstance(input_, list):
         return []
     result = []
     for item in input_:
-        if isinstance(item, list) and len(item) == 2 and isinstance(item[0], bool):
+        if isinstance(item, list) and len(item) == 2 and not isinstance(item[0], list):
             result.append(item)
         elif isinstance(item, list):
             result.extend(_flatten_pairs(item))
@@ -43,20 +54,22 @@ def _flatten_pairs(input_):
 
 
 # @@begin: _if
-_if = lambda condition, true_value, false_value: true_value if condition else false_value
+_if = lambda condition, true_value, false_value: true_value if _to_binary(condition) else false_value
 # @@end: _if
 
 # @@begin: _case
 def _case(*args):
-    if len(args) >= 2 and isinstance(args[0], bool):
-        return args[1] if args[0] else (args[2] if len(args) > 2 else None)
-    if len(args) == 1 and isinstance(args[0], list):
-        pairs = _flatten_pairs(args[0])
-        return next((p[1] for p in pairs if p[0]), None)
-    if len(args) == 2 and isinstance(args[0], list):
-        pairs = _flatten_pairs(args[0])
-        return next((p[1] for p in pairs if p[0]), args[1])
-    return None
+    if len(args) in (1, 2) and isinstance(args[0], list):
+        default = args[1] if len(args) == 2 else None
+        return next((value for condition, value in _flatten_pairs(args[0]) if _to_binary(condition)), default)
+    if len(args) == 2:
+        return args[1] if _to_binary(args[0]) else None
+    if len(args) % 2 == 0:
+        raise ValueError('Expected condition/value pairs followed by a default')
+    for i in range(0, len(args) - 1, 2):
+        if _to_binary(args[i]):
+            return args[i + 1]
+    return args[-1]
 # @@end: _case
 
 # @@begin: coalesce

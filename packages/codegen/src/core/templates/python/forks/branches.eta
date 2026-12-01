@@ -4,7 +4,7 @@
 <% } else if (branch.condition === true) { %>
 <%~ include('branches', { branches: branch.branches, indent: it.indent }) %>
 <% } else { %>
-<%~ it.indent %>if <%~ branch.condition %>:
+<%~ it.indent %>if _to_binary(<%~ branch.condition %>):
 <%~ include('branches', { branches: branch.branches, indent: it.indent + '    ' }) %>
 <% } %>
 <% } %>

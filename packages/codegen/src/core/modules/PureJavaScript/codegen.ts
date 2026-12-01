@@ -91,6 +91,8 @@ export class PureJavaScriptCodegen extends JavaScriptCodegen implements ICodegen
 				...this.injects.map(i => i.identifier),
 			]);
 			const usedBuiltins = new Set<string>();
+			// Generated fork guards use the built-in Binary conversion even for user-defined conditions.
+			if (base.forks.hasForkTransitions) usedBuiltins.add('if');
 			const _parser = new YantrixParser();
 			for (const state of this.diagram.states) {
 				if (state.notes) {

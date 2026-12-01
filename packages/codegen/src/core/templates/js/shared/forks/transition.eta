@@ -4,7 +4,7 @@
 <% } else if (branch.condition === true) { %>
 <%~ include('transition', { branches: branch.branches, indent: it.indent }) %>
 <% } else { %>
-<%~ it.indent %>if ((<%~ branch.condition %>) === true) {
+<%~ it.indent %>if (builtInFunctions.if(<%~ branch.condition %>, true, false)) {
 <%~ include('transition', { branches: branch.branches, indent: it.indent + '  ' }) %>
 <%~ it.indent %>}
 <% } %>

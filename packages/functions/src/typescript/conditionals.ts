@@ -1,5 +1,12 @@
 import { invalid } from './utils/errors';
 
+function toBinary(value: unknown): boolean {
+	if (value == null) return false;
+	if (typeof value === 'boolean') return value;
+	if (typeof value === 'number' && Number.isFinite(value)) return value >= 0.5;
+	return invalid('INVALID_BINARY_ARGUMENT');
+}
+
 /**
  * Evaluates a condition and returns the corresponding value.
  *
@@ -10,29 +17,21 @@ import { invalid } from './utils/errors';
  * @returns The return value if the condition is true, otherwise the alternative value.
  */
 function _if<T>(condition: any, trueValue?: T, falseValue?: T): T | null {
-	return (condition ? trueValue ?? condition : falseValue ?? null);
+	return toBinary(condition) ? trueValue ?? condition : falseValue ?? null;
 }
 
 /**
  * Evaluates a series of conditions and returns the corresponding value for the first true condition.
  *
- * @template T - The type of the return value if the condition is true.
- * @template A - The type of the return value if the condition is false.
- * @param condition - The condition that needs to be checked.
- * @param expression - The return value if the condition is true.
- * @param alt - The return value if the condition is false.
+ * @param args - Condition/value pairs followed by the default value.
  * @returns The return value if the condition is true, otherwise the alternative value.
  */
-const _case = <T = any>(...args: [...Array<boolean | T>, T]): T => {
+const _case = <T = any>(...args: [...Array<boolean | number | null | undefined | T>, T]): T => {
 	if (!args?.length || args.length % 2 === 0)
 		return invalid('INVALID_ARGUMENTS');
 	const defaultValue = args[args.length - 1] ?? null;
-	// Validate argument structure at runtime
-	for (let i = 0; i < args.length - 1; i++) {
-		if (i % 2 === 0 && typeof args[i] !== 'boolean') {
-			return invalid('INVALID_BINARY_ARGUMENT');
-		}
-		if (args[i] === true) {
+	for (let i = 0; i < args.length - 1; i += 2) {
+		if (toBinary(args[i])) {
 			if (typeof args[i + 1] === 'undefined')
 				return invalid('INDEX_OUT_OF_RANGE');
 			return args[i + 1] as T;
