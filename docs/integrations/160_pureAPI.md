@@ -126,8 +126,10 @@ fsm.pause()        // queues future dispatches instead of processing them
 fsm.resume()       // replays the queue when enabled
 fsm.disable()      // preserves the queue
 fsm.enable()       // re-enables dispatch processing
-fsm.destroy()      // clears the internal queue
+fsm.destroy()
 ```
+
+`destroy()` clears this `FSM`'s queued `Actions`, disconnects its emission listeners, and removes all listeners and emitters from its `Event Adapter`.
 
 ### `Event Adapter`
 

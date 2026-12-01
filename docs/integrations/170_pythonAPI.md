@@ -87,8 +87,10 @@ fsm['pause']()           # queues future dispatches
 fsm['resume']()          # replays the queue when enabled
 fsm['disable']()         # preserves the queue
 fsm['enable']()          # re-enables dispatch processing
-fsm['destroy']()         # clears internal queue
+fsm['destroy']()
 ```
+
+`destroy()` clears this `FSM`'s queued `Actions`, disconnects its emission listeners, and removes all listeners and emitters from its `Event Adapter`.
 
 ---
 
