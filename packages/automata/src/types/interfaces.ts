@@ -404,7 +404,7 @@ export interface IAutomata<
 	 * A disabled `dispatch()` returns the installed snapshot.
 	 * @param count Maximum number of queued `Actions` to process. Defaults to 1.
 	 */
-	consumeAction: (count: number) => {
+	consumeAction: (count?: number) => {
 		action: TAutomataActionPayload<ActionType, PayloadType> | null;
 		newState: TAutomataStateContext<StateType, ContextType>;
 	};

@@ -47,7 +47,7 @@ export default config(
 			'examples/*/src/generated/**',
 			'packages/yantrix-parser/src/generated/*',
 			'packages/codegen-tests/src/fixtures/generated/**',
-			'packages/codegen-tests/src/{library-restart-*,mvp-example-*}/**',
+			'packages/codegen-tests/src/{docs-diagrams-*,library-restart-*,mvp-example-*}/**',
 		],
 		typescript: {
 			overrides: {
@@ -86,6 +86,13 @@ export default config(
 					},
 				],
 			},
+		},
+	},
+	{
+		// Consumer fixtures compile with verbatimModuleSyntax.
+		files: ['**/*.ts.fixture'],
+		rules: {
+			'ts/consistent-type-imports': ['error', { prefer: 'type-imports', fixStyle: 'inline-type-imports' }],
 		},
 	},
 	{

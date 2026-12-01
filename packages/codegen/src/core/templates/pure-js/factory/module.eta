@@ -25,7 +25,7 @@ export function create<%~ it.className %>() {
     let newState = actionMove.state[0];
     const contextWithInitial = getDefaultContext(localContext, localPayload);
     if (actionMove.predicate != null) {
-      const resolvedPredicateValue = actionMove.predicate(contextWithInitial, localPayload, functionDictionary);
+      const resolvedPredicateValue = actionMove.predicate(contextWithInitial, localPayload);
       if (resolvedPredicateValue == null) return;
       newState = resolvedPredicateValue;
     }

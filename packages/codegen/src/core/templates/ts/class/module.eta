@@ -4,7 +4,7 @@
   EventType extends number = never,
   EventMetaType extends Record<EventType, unknown> = Record<EventType, unknown>,
 > extends GenericAutomata<EventType, EventMetaType> {
-<% } %>  static id = '<%~ it.className %>_<%~ Date.now() %>';
+<% } %>  static id = '<%~ it.className %>';
   static actions = actionsMap;
   static states = statesMap;
 <%~ include('static', it) %>

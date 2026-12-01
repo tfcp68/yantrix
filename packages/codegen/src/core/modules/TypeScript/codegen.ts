@@ -38,9 +38,9 @@ function getEventMetaContracts(emitters: TEventEmitterVM[], listeners: TEventLis
 export class TypeScriptCodegen extends JavaScriptCodegen implements ICodegen<typeof ModuleNames.TypeScript> {
 	constructor(params: TModuleParams) {
 		super(params, true);
-		this.imports['@yantrix/core']!.push('TAutomataBaseActionType', 'TAutomataBaseStateType');
+		this.imports['@yantrix/core']!.push('type TAutomataBaseActionType', 'type TAutomataBaseStateType');
 		if (this.effectDeclarations.length > 0) {
-			this.imports['@yantrix/core']!.push('TEffectMatrixEntry', 'TEffectMatrix');
+			this.imports['@yantrix/core']!.push('type TEffectMatrixEntry', 'type TEffectMatrix');
 		}
 	}
 

@@ -7,7 +7,8 @@ import { createStateDiagram, parseStateDiagram, TActionWithParams } from '@yantr
 import { getAllReferencedFunctions, getDefineStatements, getInjectStatements, parseYantrix } from '@yantrix/yantrix-parser';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { visit } from 'unist-util-visit';
-import { expect, it } from 'vitest';
+import { afterAll, expect, it } from 'vitest';
+import { checkConsumerTypes } from './fixtures/guideDiagrams';
 
 const docs = fileURLToPath(new URL('../../../docs/', import.meta.url));
 
@@ -58,7 +59,18 @@ it('keeps the documented reducer arity error as an explicit negative example', (
 	expect(negative).toHaveLength(1);
 });
 
-it.each(snippets)('validates $kind in $label', async ({ file, source, kind }) => {
+const directory = fs.mkdtempSync(fileURLToPath(new URL('./docs-diagrams-', import.meta.url)));
+const generated: string[] = [];
+
+afterAll(() => {
+	try {
+		if (generated.length) checkConsumerTypes(generated, 'documentation diagrams');
+	} finally {
+		fs.rmSync(directory, { recursive: true, force: true });
+	}
+}, 30000);
+
+it.each(snippets)('validates $kind in $label', async ({ label, file, source, kind }) => {
 	if (file === invalidReducer.file && source === invalidReducer.source) {
 		expect(() => parseYantrix(source)).toThrow(invalidReducer.error);
 		return;
@@ -68,7 +80,10 @@ it.each(snippets)('validates $kind in $label', async ({ file, source, kind }) =>
 		const parsed = await parseStateDiagram(source);
 		const diagram = await createStateDiagram(parsed);
 		if (kind === 'diagram') {
-			await generateAutomataFromStateDiagram(diagram, { className: 'DocsExample', outLang: ModuleNames.TypeScript });
+			const code = await generateAutomataFromStateDiagram(diagram, { className: 'DocsExample', outLang: ModuleNames.TypeScript });
+			const entry = path.join(directory, `${label.replace(/[/:]/g, '_')}.ts`);
+			fs.writeFileSync(entry, code);
+			generated.push(entry);
 		} else {
 			// A states-only inventory or standalone note cannot describe executable transitions.
 			expect(parsed.actions, 'Use a full diagram for a transition example').toHaveLength(0);

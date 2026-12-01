@@ -160,6 +160,10 @@ The `@yantrix/automata` declarations require TypeScript >= 5.4 for the built-in 
 +const available = hasStock({ event: 1, meta: null }, { stock: 2 });
 ```
 
+Regenerated JavaScript and TypeScript classes use `className` as their static `id`. Applications that persist class IDs should migrate timestamp-suffixed keys to the configured class name. Use distinct class names for machines registered by class ID.
+
+`@yantrix/core` and `@yantrix/cli` now require Node.js 22 or later, matching their runtime dependencies.
+
 ---
 
 ## [v0.5.1]

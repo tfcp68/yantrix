@@ -1,4 +1,4 @@
-<%~ it.actionId %>: (prevContext<% if (it.hasTypes) { %>: TAutomataContext<% } %>, _payload<% if (it.hasTypes) { %>: TReducerPayload<% } %>, functionDictionary<% if (it.hasTypes) { %>: FunctionDictionary<% } %>) => {
+<%~ it.actionId %>: (_prevContext<% if (it.hasTypes) { %>: TAutomataContext<% } %>, _payload<% if (it.hasTypes) { %>: TReducerPayload<% } %>) => {
 <%~ include('transition', { branches: it.predicate.branches, indent: '  ' }) %>
   return null;
 },

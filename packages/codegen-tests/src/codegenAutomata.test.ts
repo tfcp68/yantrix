@@ -27,6 +27,19 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 const getGeneratedFixturePath = (name: string) => path.resolve(dirname, 'fixtures/generated', name);
 
 describe('codegen output', () => {
+	it.each([ModuleNames.JavaScript, ModuleNames.TypeScript])('regenerates byte-identical %s classes', async (outLang) => {
+		const diagram = await createStateDiagram(await parseStateDiagram(input));
+		const options = { outLang, className: 'GamePhaseAutomata' };
+		const clock = vi.spyOn(Date, 'now').mockReturnValue(1000);
+		try {
+			const first = await generateAutomataFromStateDiagram(diagram, options);
+			clock.mockReturnValue(2000);
+			expect(await generateAutomataFromStateDiagram(diagram, options)).toBe(first);
+		} finally {
+			clock.mockRestore();
+		}
+	});
+
 	it('preserves Java source with beautify enabled in both APIs', async () => {
 		const diagram = await createStateDiagram(await parseStateDiagram('stateDiagram-v2\n[*] --> Ready'));
 		const options = { outLang: ModuleNames.Java, className: 'Ready', beautify: true };
@@ -83,8 +96,8 @@ describe('codegen output', () => {
 			expect(automata.state).toBe(prevState);
 			expect(automata.context).toStrictEqual({});
 		});
-		it('automata must have id', () => {
-			expect(GamePhaseAutomata.id).toBeDefined();
+		it('uses the class name as its id', () => {
+			expect(GamePhaseAutomata.id).toBe('GamePhaseAutomata');
 		});
 		it('automata must have actions', () => {
 			expect(GamePhaseAutomata.actions).toBeDefined();

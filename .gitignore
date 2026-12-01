@@ -63,6 +63,7 @@ bun.lockb
 .vercel
 
 test_reports
+/packages/codegen-tests/src/docs-diagrams-*/
 /packages/codegen-tests/src/library-restart-*/
 /packages/codegen-tests/src/mvp-example-*/
 *_generated.*

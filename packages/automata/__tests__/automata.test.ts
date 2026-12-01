@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vitest } from 'vitest';
 import { createAutomata, createEventAdapter } from '../src/index.js';
 import { AbstractBaseClass } from '../src/mixins/BaseClass.js';
 import { TAutomataActionPayload, TAutomataEvent, TValidator } from '../src/types/index.js';
-import { TTestAction, TTestContext, TTestEvent, TTestEventMeta, TTestPayload, TTestState } from './fixtures/index.js';
+import { TTestAction, TTestAutomata, TTestContext, TTestEvent, TTestEventMeta, TTestPayload, TTestState } from './fixtures/index.js';
 
 const EventAdapterTest = createEventAdapter<
 	TTestState,
@@ -308,7 +308,8 @@ describe(`automata`, () => {
 		it('with empty Action Queue returns the current Context ', () => {
 			sampleInstance.clearActionQueue();
 			const reducer = sampleInstance.getReducer();
-			const result = sampleInstance.consumeAction();
+			const machine: TTestAutomata = sampleInstance;
+			const result = machine.consumeAction();
 			if (!reducer)
 				throw new Error('No Reducer');
 			expect(result).toEqual({
