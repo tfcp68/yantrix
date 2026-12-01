@@ -212,7 +212,8 @@ export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript
 			},
 			forks: {
 				predicates,
-				hasForkTransitions: Object.values(actionToStateFromState).some(actions => Object.values(actions).some(entry => entry.withPredicate)),
+				hasForkTransitions: Object.values(actionToStateFromState)
+					.some(actions => Object.values(actions).some(entry => entry.withPredicate)),
 			},
 			events: {
 				eventAdapter,
