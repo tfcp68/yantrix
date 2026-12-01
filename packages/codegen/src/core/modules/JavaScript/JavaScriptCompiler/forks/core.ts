@@ -10,13 +10,12 @@ import { expressions } from '../expressions';
 
 const parser = new YantrixParser();
 
-export type TPredicateTransitionModel = {
-	conditions: (string | boolean)[];
-	transitionStateId: number;
-};
+type TPredicateBranch =
+	| { condition: string | boolean; branches: TPredicateBranch[] }
+	| { transitionStateId: number | null };
 
 export type TPredicateActionModel = {
-	transitions: TPredicateTransitionModel[];
+	branches: TPredicateBranch[];
 };
 
 export type TPredicatesModel = Record<number, Record<number, TPredicateActionModel>>;
@@ -84,37 +83,39 @@ function actionToPredicate(
 	if (!actionId) {
 		throw new Error(`Incorrect action: ${action}`);
 	}
-	const stateTransitionConditions = chains
-		.map(actionChain => getStateTransitionConditions(actionChain, props))
-		.filter(val => val != null);
-
-	if (stateTransitionConditions.length === 0) return null;
-
-	return [actionId, {
-		transitions: stateTransitionConditions,
-	}];
+	if (!chains.length) return null;
+	const branches = groupBranches(chains, 0, props.stateDictionary.getDictionary(), props.expressions);
+	return [actionId, { branches }];
 }
 
-function getStateTransitionConditions(
-	actionChain: TActionChain,
-	props: {
-		stateDictionary: BasicStateDictionary;
-		expressions: TExpressionRecord;
-	},
-): TPredicateTransitionModel | null {
-	const { chain, state } = actionChain;
-	const transitionStateId = props.stateDictionary.getDictionary()[state];
-	if (!transitionStateId) {
-		throw new Error(`Incorrect state: ${state}`);
+// Contiguous paths sharing an edge are alternatives inside the same selected
+// branch. Emit that edge once, so unreachable descendants never evaluate.
+function groupBranches(
+	paths: TActionChain[],
+	depth: number,
+	states: Record<string, number>,
+	expressions: TExpressionRecord,
+): TPredicateBranch[] {
+	const branches: TPredicateBranch[] = [];
+	for (let i = 0; i < paths.length;) {
+		const { chain, state } = paths[i]!;
+		const segment = chain[depth];
+		if (segment === undefined) {
+			const destination = state === null ? null : states[state];
+			if (destination === undefined) throw new Error(`Incorrect state: ${state}`);
+			branches.push({ transitionStateId: destination });
+			i++;
+		} else {
+			let end = i + 1;
+			while (end < paths.length && paths[end]!.chain[depth] === segment) end++;
+			branches.push({
+				condition: resolveChainSegment(segment, { expressionRecord: expressions }),
+				branches: groupBranches(paths.slice(i, end), depth + 1, states, expressions),
+			});
+			i = end;
+		}
 	}
-
-	const conditions = chain
-		.map(segment => resolveChainSegment(segment, { expressionRecord: props.expressions }));
-
-	return {
-		conditions: conditions.length === 0 ? [true] : conditions,
-		transitionStateId,
-	};
+	return branches;
 }
 
 /*

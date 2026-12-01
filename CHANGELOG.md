@@ -66,6 +66,9 @@ Fixed a `ReferenceError` when calling FSM lifecycle functions in JavaScript and 
 Inside `emit/`, `_currentStateName()` and `_currentStateId()` now identify the emitting `State`, including during queue replay.
 `_currentActionName()` and `_currentActionId()` identify the `Action` that entered it, and `_currentCycle()` reads the cycle when its `Reducer` ran.
 
+Regenerating a diagram can change which branch a `Fork` takes when more than one condition matches. Conditions are
+checked in diagram order with the default path last, as documented. Previously the parser ordered them alphabetically.
+
 Each `Action` can take up to 512 automatic `[-]` transitions. Exceeding the limit aborts the batch with an error naming the bypass `State`.
 
 Standalone `FSMs` (pure JavaScript, pure TypeScript, Python) publish their own `Events` for each committed transition.

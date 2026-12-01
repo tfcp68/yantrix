@@ -364,6 +364,7 @@ function buildTransitionData(
 		actions: Object.entries(row).map(([actionValue, entry]) => ({
 			actionValue: Number(actionValue),
 			targetStateValues: entry.state,
+			withPredicate: entry.withPredicate,
 			sourceStateId: entry.sourceStateId,
 		})),
 	}));
