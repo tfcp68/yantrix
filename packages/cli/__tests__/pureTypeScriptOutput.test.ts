@@ -78,14 +78,14 @@ it('preserves the previous declaration if the JavaScript destination is a direct
 	}
 });
 
-it('reports the ES module requirement for a CommonJS outfile before writing', () => {
+it.each(['custom.cjs', 'Automata.ts'])('rejects the PureTS outfile %s before writing', (filename) => {
 	const directory = mkdtempSync(join(tmpdir(), 'yantrix-cli-pure-ts-'));
 	try {
-		const outfile = join(directory, 'custom.cjs');
+		const outfile = join(directory, filename);
 		const args = [cli, 'codegen', '--eval', diagram, '--language', 'pure-typescript', '--outfile', outfile];
 		const result = spawnSync(process.execPath, args, { encoding: 'utf8' });
 		expect(result.status).toBe(1);
-		expect(result.stdout + result.stderr).toContain('Pure TypeScript generates ES modules');
+		expect(result.stdout + result.stderr).toContain('Use a .js or .mjs outfile.');
 		expect(readdirSync(directory)).toEqual([]);
 	} finally {
 		rmSync(directory, { recursive: true, force: true });

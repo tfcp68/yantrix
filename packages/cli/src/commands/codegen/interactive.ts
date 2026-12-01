@@ -79,9 +79,10 @@ export async function interactive() {
 				})),
 			});
 		},
-		outfile: async () => {
+		outfile: async ({ results: { language } }: { results: { language?: TLanguage } }) => {
+			const pure = language === ModuleNames.PureJavaScript || language === ModuleNames.PureTypeScript;
 			const path = await p.text({
-				placeholder: './Automata.ts',
+				placeholder: pure ? './Automata.js' : './Automata.ts',
 				message: 'Enter the output file path',
 			});
 

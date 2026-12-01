@@ -13,7 +13,9 @@ export async function generateOutputFiles(
 	}
 
 	const { dir, name, ext } = parse(outfile);
-	if (ext === '.cjs') throw new Error('Pure TypeScript generates ES modules. Use a .js or .mjs outfile.');
+	if (ext !== '.js' && ext !== '.mjs') {
+		throw new Error('Pure TypeScript generates an ES module with a declaration. Use a .js or .mjs outfile.');
+	}
 	const files = await generateAutomataFiles(diagram, { ...options, layout: 'standalone' });
 	const declarationExt = ext === '.mjs' ? '.d.mts' : '.d.ts';
 	return {
