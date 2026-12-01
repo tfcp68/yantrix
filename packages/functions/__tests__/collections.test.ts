@@ -152,6 +152,16 @@ describe('collection Transformers', () => {
 		});
 	});
 
+	describe('merge()', () => {
+		it('returns a fresh object even when the sources are empty or absent', () => {
+			const base = Object.freeze({ keep: false });
+			for (const result of [Transformers.merge(base), Transformers.merge(base, null, undefined)]) {
+				expect(result).toStrictEqual(base);
+				expect(result).not.toBe(base);
+			}
+		});
+	});
+
 	describe('setAttr()', () => {
 		const { setAttr } = Transformers;
 

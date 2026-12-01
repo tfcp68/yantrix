@@ -168,6 +168,8 @@ export function sample<T>(iterable: string | T[], n: number): string | T[] {
 // │                            Native Implementations                         │
 // └───────────────────────────────────────────────────────────────────────────┘
 
+export const first = <T>(list: readonly T[]): T | null => Array.isArray(list) ? list[0] ?? null : null;
+export const last = <T>(list: readonly T[]): T | null => Array.isArray(list) ? list[list.length - 1] ?? null : null;
 export const left = <T>(arr: T[], n?: number): T[] => arr?.length ? arr.slice(0, n === undefined ? 1 : Math.max(0, n)) : [];
 export const right = <T>(arr: T[], n?: number): T[] => {
 	const l = arr?.length ?? 0;
@@ -211,18 +213,24 @@ export const concat = (...args: any[]): any[] => args.reduce((r, v) => r.concat(
 export const every = <T>(arr: T[], fn: (v: T) => boolean): boolean => arr.every(fn);
 export const intersect = <T>(...arrays: T[][]): T[] => arrays.length ? arrays[0]!.filter(v => arrays.every(a => a.includes(v))) : [];
 export const keys = (o: object): string[] => o == null ? [] : Object.keys(o);
-export const merge = <T extends object>(obj: T, ...sources: any[]): T => {
-	function _merge(target: any, src: any) {
-		if (!src) return;
-		for (const k of Object.keys(src)) {
-			if (src[k] != null && typeof src[k] === 'object' && !Array.isArray(src[k]) && target[k] != null && typeof target[k] === 'object' && !Array.isArray(target[k]))
-				_merge(target[k], src[k]);
-			else target[k] = src[k];
+// copies only the containers along the path, untouched branches keep their references
+const _copyContainer = (c: any): any => Array.isArray(c) ? [...c] : { ...c };
+
+function isMergeable(value: unknown): value is Record<string, unknown> {
+	return value != null && typeof value === 'object' && !Array.isArray(value);
+}
+
+export function merge<T extends object>(obj: T, ...sources: unknown[]): T {
+	const result: T = _copyContainer(obj);
+	for (const source of sources) {
+		for (const [key, incoming] of Object.entries(source ?? {})) {
+			const current = Object.hasOwn(result, key) ? (result as Record<string, unknown>)[key] : undefined;
+			const value = isMergeable(current) && isMergeable(incoming) ? merge(current, incoming) : incoming;
+			Object.defineProperty(result, key, { value, writable: true, enumerable: true, configurable: true });
 		}
 	}
-	sources.forEach(s => _merge(obj, s));
-	return obj;
-};
+	return result;
+}
 export const omit = <T extends object>(obj: T, ...paths: string[]): Partial<T> => {
 	if (obj == null) return {};
 	const r = { ...obj };
@@ -250,8 +258,6 @@ export const pick = <T extends object>(obj: T, ...paths: string[]): Partial<T> =
 	});
 	return r;
 };
-// copies only the containers along the path, untouched branches keep their references
-const _copyContainer = (c: any): any => Array.isArray(c) ? [...c] : { ...c };
 const _setIn = (c: any, ps: string[], i: number, val: unknown): any => {
 	const k = ps[i]!;
 	const r = _copyContainer(c);

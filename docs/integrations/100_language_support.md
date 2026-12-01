@@ -15,7 +15,7 @@ A check marks an implemented capability. A dash means the target does not provid
 | State and action dictionaries, transition table | ✓ | ✓ | ✓ | ✓ | ✓ | Source only |
 | Runnable FSM from a diagram, including `+Init` and `+ByPass` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | Context reducers and action payloads | ✓ | ✓ | ✓ | ✓ | ✓ | — |
-| Expressions, built-ins and `define/` functions | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| Expressions, built-ins and `define/` functions | ✓ | ✓ | ✓ | ✓ | Partial built-ins | — |
 | User function injection | JS/TS | JS/TS | JS/TS | JS/TS | Python | — |
 | Forks and predicates | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | Event emission and subscription | ✓ | ✓ | ✓ | ✓ | ✓ | — |
@@ -30,6 +30,8 @@ A check marks an implemented capability. A dash means the target does not provid
 | Diagram `effect/` declarations, generated Effect Matrix and Slice factories | ✓ | ✓ | — | — | — | — |
 
 The class dialects import `@yantrix/core`. PureJS and PureTS inline the built-ins they need. The multi-file API emits a separate `runtime.js` for the generated machine and, for PureTS, its `.d.ts`. Python's generated FSM uses the standard library and provides an event adapter on machines with event declarations. [Pure API](160_pureAPI.html) · [Python API](170_pythonAPI.html)
+
+Python has its own built-in function registry. Functions available in the four JS/TS dialects, including `first`, `last`, `isZero`, `weightedRandom` and `merge`, are still pending in Python. [Built-in function parity #76](https://github.com/tfcp68/yantrix/issues/76)
 
 Python applications can register hand-written matrices with `EffectScheduler` and call `flush()` to apply a batch to a shared `ModelStore`. They can also call `load()` and `save()` on generated synchronous storage bindings and schedule their own writes. Connecting slices to one event bus and generating matrices and slice factories from diagrams are separate roadmap items. [Python store and scheduler](170_pythonAPI.html#shared-data-model-and-effects) · [Slice integration #101](https://github.com/tfcp68/yantrix/issues/101) · [Code generation #103](https://github.com/tfcp68/yantrix/issues/103)
 

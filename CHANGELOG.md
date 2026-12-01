@@ -91,6 +91,8 @@ When a reducer lists more target properties than source values, regeneration now
 in the new context. Each takes its incoming value, or `null` (`None` in Python) if absent. Consumers that test for
 a missing key will now find that key present.
 
+JavaScript, TypeScript and their pure dialects now register `first`, `last`, `isZero`, `random` and `weightedRandom` as built-ins. When a diagram calls a custom `define/` or `inject/` function with one of these names, rename the function and its call sites or remove the declaration to use the built-in. The `merge` transformer returns a new object and preserves its inputs. Code that relied on mutations must use its return value.
+
 In pure JavaScript and pure TypeScript, `FSMs` loaded in one realm share `Event` IDs by name. When two names have the
 same generated hash, the runtime ID depends on load order and can differ from the value in the generated file.
 
