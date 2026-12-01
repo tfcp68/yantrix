@@ -6,7 +6,7 @@ const state<%~ it.transitionIndex + 1 %> = (function(){
 <% for (let condIndex = 0; condIndex < transition.conditions.length; condIndex++) { %>
   const cond<%~ condIndex + 1 %> = <%~ transition.conditions[condIndex] %>;
 <% } %>
-  if(<%~ condNames.map((name) => `${name} === true`).join(' && ') %>) {
+  if(<%~ condNames.map((name) => `builtInFunctions.if(${name}, true, false)`).join(' && ') %>) {
     return <%~ transition.transitionStateId %>;
   }
   else return undefined;

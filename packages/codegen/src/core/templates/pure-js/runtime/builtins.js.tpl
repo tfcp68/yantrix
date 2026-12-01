@@ -27,6 +27,12 @@ const errorTypes = {
 function invalid(errorKey, extra) {
   throw new (errorTypes[errorKey] ?? TypeError)(ERRORS[errorKey] + (extra ? `: ${extra}` : ""));
 }
+function toBinary(value) {
+  if (value == null) return false;
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number" && Number.isFinite(value)) return value >= 0.5;
+  return invalid("INVALID_BINARY_ARGUMENT");
+}
 function isCollection(value) {
   return Array.isArray(value) && value.every(
     (it) => it != null && (typeof it === "object" || typeof it === "function")
@@ -283,7 +289,7 @@ const builtInFunctions = {};
 
 // @@begin: if
 function _if(condition, trueValue, falseValue) {
-  return condition ? trueValue ?? condition : falseValue ?? null;
+  return toBinary(condition) ? trueValue ?? condition : falseValue ?? null;
 }
 builtInFunctions['if'] = _if;
 // @@end: if
@@ -292,11 +298,8 @@ const _case = (...args) => {
   if (!args?.length || args.length % 2 === 0)
     return invalid("INVALID_ARGUMENTS");
   const defaultValue = args[args.length - 1] ?? null;
-  for (let i = 0; i < args.length - 1; i++) {
-    if (i % 2 === 0 && typeof args[i] !== "boolean") {
-      return invalid("INVALID_BINARY_ARGUMENT");
-    }
-    if (args[i] === true) {
+  for (let i = 0; i < args.length - 1; i += 2) {
+    if (toBinary(args[i])) {
       if (typeof args[i + 1] === "undefined")
         return invalid("INDEX_OUT_OF_RANGE");
       return args[i + 1];

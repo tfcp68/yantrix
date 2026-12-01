@@ -115,6 +115,8 @@ Use `has(#record, 'keyName')` to check an object key, or `has(#items, 1)` to che
 
 ## Built-Ins: Conditional expressions
 
+`if` and `case` interpret their conditions using the same [Binary rules](120_values_and_constants.html#binary) as fork guards.
+
 | Function(s) |                       Signature                       |                                      Arguments                                      | Returns                                                                                                  |
 | :---------- | :---------------------------------------------------: | :---------------------------------------------------------------------------------: | -------------------------------------------------------------------------------------------------------- |
 | `if`        |             (**Binary**, any, any) => any             | - Condition<br/>- Yes option<br>- No option| `Yes option`, if `Condition` is truthy, or `No option` otherwise |

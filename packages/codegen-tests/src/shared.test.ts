@@ -358,3 +358,70 @@ print('ok')
 		expect(out).toBe('ok');
 	});
 });
+
+const binaryDiagram = `stateDiagram-v2
+state Route <<choice>>
+[*] --> Idle: Start
+Idle --> Route: Evaluate(value)
+Route --> Yes: coalesce($value, 0)
+Route --> No
+note right of Idle
+  +Init
+end note
+${['Yes', 'No'].map(state => `note right of ${state}
+  #{choice, matched} <= if($value,'yes','no'), case(0,'wrong',$value,'yes','no')
+end note`).join('\n')}`;
+
+const binaryCases = [
+	[true, true],
+	[false, false],
+	[0, false],
+	[1, true],
+	[-2, false],
+	[0.25, false],
+	[0.5, true],
+	[0.75, true],
+	[null, false],
+] as const;
+
+it.each([
+	[ModuleNames.JavaScript, 'js'],
+	[ModuleNames.TypeScript, 'ts'],
+	[ModuleNames.PureJavaScript, 'js'],
+	[ModuleNames.PureTypeScript, 'js'],
+] as const)('uses Binary conditions for if, case and fork guards in %s', async (lang, ext) => {
+	const fixture = `binary_${lang}`;
+	await generateAndSave({ input: binaryDiagram, automataName: 'BinaryMachine', lang }, fixture);
+	const mod = await import(genPath(`${fixture}_generated.${ext}`));
+	const create = () => mod.BinaryMachine ? new mod.BinaryMachine() : mod.createBinaryMachine();
+	for (const [value, expected] of binaryCases) {
+		const machine = create();
+		const { state, context } = machine.dispatch({ action: mod.actionsDictionary.Evaluate, payload: { value } });
+		const label = expected ? 'yes' : 'no';
+		expect(state, String(value)).toBe(mod.statesDictionary[expected ? 'Yes' : 'No']);
+		expect(context).toEqual({ choice: label, matched: label });
+	}
+	expect(() => create().dispatch({ action: mod.actionsDictionary.Evaluate, payload: { value: '1' } })).toThrow(/valid binary/);
+});
+
+it.runIf(pythonCmd)('uses Binary conditions for if, case and fork guards in Python', async () => {
+	await generateAndSave({ input: binaryDiagram, automataName: 'BinaryMachine', lang: ModuleNames.Python }, 'binary_python');
+	const program = `
+import json, sys
+from binary_python_generated import create_binary_machine, actions_dictionary, states_dictionary, function_dictionary
+for value, expected in json.load(sys.stdin):
+    machine = create_binary_machine()
+    snapshot = machine['dispatch']({'action': actions_dictionary['Evaluate'], 'payload': {'value': value}})
+    label = 'yes' if expected else 'no'
+    assert snapshot['state'] == states_dictionary['Yes' if expected else 'No'], value
+    assert snapshot['context'] == {'choice': label, 'matched': label}, value
+try:
+    create_binary_machine()['dispatch']({'action': actions_dictionary['Evaluate'], 'payload': {'value': '1'}})
+except TypeError as error:
+    assert 'valid binary' in str(error)
+else:
+    raise AssertionError('Expected invalid Binary guard to raise')
+assert function_dictionary['_case']([[0.25, 'skip'], [[1, 'match']]], 'default') == 'match'
+`;
+	execFileSync(pythonCmd!, ['-c', program], { cwd: generatedDir, input: JSON.stringify(binaryCases), timeout: 10000 });
+});
