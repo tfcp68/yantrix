@@ -115,6 +115,9 @@ A new `FSM` runs its initial `Reducer` once at cycle 1. Construction publishes n
 `disable()` preserves queued `Actions` and `disable(true)` discards them. Calling `resume()` while disabled preserves the queue.
 After `enable()`, the next `resume()` or unpaused dispatch replays it.
 
+When an `FSM` is paused or disabled, `dispatch()` returns the installed `State` and `Context`.
+Paused `Actions` run their `Reducers` on replay. An unpaused, disabled `FSM` discards new `Actions`.
+
 The cycle starts at 1. An enabled, unpaused dispatch of a declared `Action` advances it once, even when the `Action`
 has no transition. Replaying a queue through `resume()` leaves the cycle unchanged.
 
@@ -135,13 +138,17 @@ replayed. Call `cleanup()` to disconnect the `FSMs` from the `Event Bus`.
 
 Independently generated machines loaded in the same JavaScript realm share an ID for each `Event` name.
 Use the exporting module's `eventDictionary` to dispatch an `Event`.
+When two `Event` names have the same generated hash, the IDs assigned to them depend on module load order.
+When persisting `Events` from `getEventStack()` or sending them to another process, store or transmit their names.
+Resolve each name against the destination's `eventDictionary` before dispatch.
 
 ```javascript
-import { createCatalog, createEventBus } from './Catalog.js';
-import { createLoanDesk, eventDictionary } from './LoanDesk.js';
+import { createReceiver, eventDictionary as receiverEvents } from './Receiver.js';
+import { createEventBus, createSender, eventDictionary as senderEvents } from './Sender.js';
 
-const [bus, , cleanup] = createEventBus('app', { catalog: createCatalog, desk: createLoanDesk });
-bus.dispatch({ event: eventDictionary.checkoutRequested, meta: { memberId: 'A' } });
+const [bus, , cleanup] = createEventBus('app', { sender: createSender, receiver: createReceiver });
+bus.dispatch({ event: receiverEvents.BB, meta: {} });
+bus.dispatch({ event: senderEvents.Aa, meta: { member: 'A' } });
 cleanup();
 ```
 

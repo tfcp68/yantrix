@@ -3,7 +3,8 @@ from collections import deque as _deque
 
 
 class _EventBus:
-    def __init__(self, order='fifo'):
+    def __init__(self, order='fifo', route=None):
+        self._route = route
         self._subs = {}
         self._stack = _deque()
         self._next_event = self._stack.pop if order == 'lifo' else self._stack.popleft
@@ -23,8 +24,11 @@ class _EventBus:
             try:
                 while self._stack:
                     ev = self._next_event()
-                    for h in list(self._subs.get(ev.get('event'), [])):
-                        h(ev)
+                    handlers = list(self._subs.get(ev.get('event'), []))
+                    if self._route is not None:
+                        self._route(ev)
+                    for handler in handlers:
+                        handler(ev)
             finally:
                 self._processing = False
 
@@ -33,6 +37,10 @@ class _EventAdapter:
     def __init__(self):
         self._emitters = {}
         self._listeners = {}
+
+    def _clear(self):
+        self._listeners.clear()
+        self._emitters.clear()
 
     def add_event_emitter(self, state_value, fn):
         self._emitters.setdefault(state_value, []).append(fn)

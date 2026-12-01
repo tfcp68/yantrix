@@ -56,10 +56,20 @@ export declare function getAction(name: string): TActionId;
 export declare function createAction(name: string, payload: TAutomataPayload): { action: TActionId; payload: TAutomataPayload };
 export declare function hasState(instance: T<%~ it.className %>Instance, state: string): boolean;
 export declare function create<%~ it.className %>(): T<%~ it.className %>Instance;
-export declare function createEventBus(
+type TBusMachine =
+  | {
+    readonly eventAdapter?: null;
+    onEmittedEvents?: T<%~ it.className %>Instance['onEmittedEvents'];
+  }
+  | {
+    readonly eventAdapter: Pick<TEventAdapter, 'handleEvent'>;
+    dispatch(ap: { action: TActionId; payload: TAutomataPayload }): unknown;
+    onEmittedEvents: T<%~ it.className %>Instance['onEmittedEvents'];
+  };
+export declare function createEventBus<Machines extends Record<string, object>>(
   id: string,
-  FSMs: Record<string, () => T<%~ it.className %>Instance>,
-): [TEventBus, Record<string, T<%~ it.className %>Instance>, () => void];
+  FSMs: { [K in keyof Machines]: () => Machines[K] & TBusMachine },
+): [TEventBus, Machines, () => void];
 export declare function createFunctionRegistry(builtIns: Record<string, (...args: unknown[]) => unknown>): TFunctionRegistry;
 export declare function createEventAdapter(): TEventAdapter;
 export declare function create<%~ it.className %>EventAdapter(): TEventAdapter;

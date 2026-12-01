@@ -46,10 +46,12 @@ const checkpoints: ICheckpoint[] = [
 	{ command: ['direct', 'Record', 7], marker: 7, cycle: 5, emits: [7] }, // Same state and context values.
 	{ command: ['pause'], marker: 7, cycle: 5 },
 	{ command: ['event', 'record', 10], marker: 7, cycle: 5 },
+	{ command: ['direct', 'Open', 5], marker: 7, cycle: 5 }, // Ignored between two valid queued actions.
 	{ command: ['disable'], marker: 7, cycle: 5 },
 	{ command: ['direct', 'Record', 20], marker: 7, cycle: 5 }, // Paused work remains queued even while disabled.
 	{ command: ['resume'], marker: 7, cycle: 5 },
 	{ command: ['event', 'record', 999], marker: 7, cycle: 5 }, // Disabled and unpaused: discard this action.
+	{ command: ['direct', 'Record', 888], marker: 7, cycle: 5 },
 	{ command: ['enable'], marker: 7, cycle: 5 },
 	{ command: ['resume'], marker: 20, cycle: 5, emits: [10, 20] },
 	{ command: ['pause'], marker: 20, cycle: 5 },
@@ -84,6 +86,7 @@ async function runJavaScript(file: string) {
 	const bootEmitted = functions.mock.calls.some(([name]) => name === 'inc');
 	functions.mockRestore();
 	const machine = machines.session;
+	const states = new Map(Object.entries(mod.statesDictionary).map(([name, id]) => [id, name]));
 	const adapter: { handleTransition: (snapshot: { context: { marker: number } }) => unknown } = machine.eventAdapter;
 	const emit = vi.spyOn(adapter, 'handleTransition');
 	const deliveries: unknown[] = [];
@@ -94,10 +97,10 @@ async function runJavaScript(file: string) {
 	try {
 		expect(bootEmitted, 'constructing the machine evaluated an emitter').toBe(false);
 		for (const { command: [operation, name, value] } of checkpoints) {
-			let resultKeys: string[] | undefined;
+			let result;
 			if (operation === 'direct') {
-				const result = machine.dispatch({ action: mod.actionsDictionary[name], payload: { value } });
-				resultKeys = Object.keys(result).sort();
+				const snapshot = machine.dispatch({ action: mod.actionsDictionary[name], payload: { value } });
+				result = { ...snapshot, state: states.get(snapshot.state), context: { ...snapshot.context } };
 			} else if (operation === 'event') {
 				bus.dispatch({ event: mod.eventDictionary[name], meta: { value } });
 			} else if (operation === 'discard') {
@@ -111,12 +114,12 @@ async function runJavaScript(file: string) {
 			const { state, context } = machine.getContext();
 			const emits = emit.mock.calls.map(([snapshot]) => snapshot.context.marker);
 			rows.push({
-				state: Object.keys(mod.statesDictionary).find(key => mod.statesDictionary[key] === state),
+				state: states.get(state),
 				context,
 				cycle: machine.currentCycle,
 				emits,
 				deliveries: deliveries.splice(0),
-				...(resultKeys && { resultKeys }),
+				...(result && { result }),
 			});
 			emit.mockClear();
 		}
@@ -143,13 +146,13 @@ describe.each(targets)('%s lifecycle', (lang, extension) => {
 		expect(rows).toHaveLength(checkpoints.length);
 		for (const [index, { command, marker, cycle, emits = [], detached }] of checkpoints.entries()) {
 			const delivered = order === 'fifo' ? emits : [...emits].reverse();
-			expect(rows[index], `step ${index}: ${command.join(' ')}`).toEqual({
-				state: command[0] === 'initial' ? 'Idle' : 'Ready',
-				context: { marker },
+			const snapshot = { state: command[0] === 'initial' ? 'Idle' : 'Ready', context: { marker } };
+			expect(rows[index], `step ${index}: ${command.join(' ')}`).toStrictEqual({
+				...snapshot,
 				cycle,
 				emits,
 				deliveries: (detached ? [] : delivered).map(value => ({ meta: { marker: value }, visible: marker })),
-				...(command[0] === 'direct' && { resultKeys: ['context', 'state'] }),
+				...(command[0] === 'direct' && { result: snapshot }),
 			});
 		}
 	});

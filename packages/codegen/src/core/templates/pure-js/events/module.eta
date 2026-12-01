@@ -53,7 +53,8 @@ export function createEventBus(id, FSMs) {
   };
   try {
     for (const [name, machine] of Object.entries(automatas)) {
-      if (typeof machine?.onEmittedEvents !== 'function') {
+      if (machine.eventAdapter == null && machine.onEmittedEvents == null) continue;
+      if (typeof machine.onEmittedEvents !== 'function') {
         throw new TypeError(`Machine "${name}" requires onEmittedEvents() to connect to the Event Bus. Regenerate the machine or implement the subscription.`);
       }
       const unsubscribe = machine.onEmittedEvents(events => EventBus.dispatch(...events));

@@ -59,6 +59,9 @@ Construction publishes no `Events`.
 `disable()` preserves queued `Actions` and `disable(true)` (`disable(True)` in Python) discards them.
 Calling `resume()` while disabled preserves the queue. After `enable()`, the next `resume()` or unpaused dispatch replays it.
 
+When an `FSM` is paused or disabled, `dispatch()` returns the installed `State` and `Context`.
+Paused `Actions` run their `Reducers` on replay. An unpaused, disabled `FSM` discards new `Actions`.
+
 `setAttr` and `unsetAttr` return a copy and leave their input unchanged. `unsetAttr` returns the updated object instead of `true`.
 
 Regenerating a 0.5.x diagram changes how `[*]` transitions work. `States` without outgoing transitions now accept

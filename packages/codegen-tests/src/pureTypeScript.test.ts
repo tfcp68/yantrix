@@ -199,7 +199,7 @@ describe('pure-typescript codegen - .d.ts declarations', async () => {
 		const consumer = path.join(generatedDir, 'pts_dts', 'emissions.ts');
 		fs.writeFileSync(consumer, `
 import { expectTypeOf } from 'vitest';
-import { createTrafficLightDTS } from './TrafficLightDTS.js';
+import { createEventBus, createTrafficLightDTS } from './TrafficLightDTS.js';
 
 const machine = createTrafficLightDTS();
 const unsubscribe = machine.onEmittedEvents(events => {
@@ -207,6 +207,21 @@ const unsubscribe = machine.onEmittedEvents(events => {
 });
 expectTypeOf(unsubscribe).toEqualTypeOf<() => void>();
 unsubscribe();
+const [, machines, cleanup] = createEventBus('mixed', {
+	machine: createTrafficLightDTS,
+	emitOnly: () => ({ onEmittedEvents: machine.onEmittedEvents }),
+	idle: () => ({ name: 'idle' }),
+	withoutAdapter: () => ({ eventAdapter: null }),
+});
+expectTypeOf(machines.machine).toEqualTypeOf<typeof machine>();
+expectTypeOf(machines.idle.name).toEqualTypeOf<string>();
+cleanup();
+function checkInvalidFactory() {
+	// @ts-expect-error A machine with an adapter must implement the emission subscription.
+	createEventBus('invalid', { invalid: () => ({ eventAdapter: machine.eventAdapter, dispatch: machine.dispatch }) });
+	// @ts-expect-error An emit-only subscription must also return an unsubscribe function.
+	createEventBus('invalid', { invalid: () => ({ onEmittedEvents: () => undefined }) });
+}
 `);
 		await runGuideConsumer(consumer);
 	}, 30000);

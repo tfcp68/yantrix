@@ -408,11 +408,9 @@ export interface IAutomata<
 	};
 
 	/**
-	 * Consume Action and return the new State and its context.
-	 * The Queue is Collapsed beforehand, if not Disabled
-	 * When Paused, puts an Action into the Queue instead
-	 * When Disabled, doesn't change the internal State
-	 * Returns the final result of all Actions, including the Queue
+	 * Dispatch an `Action` after replaying any queued `Actions`.
+	 * When an `FSM` is paused or disabled, `dispatch()` returns the installed `State` and `Context`.
+	 * Paused `Actions` run their `Reducers` on replay. An unpaused, disabled `FSM` discards new `Actions`.
 	 */
 	dispatch: TAutomataDispatch<StateType, ActionType, ContextType, PayloadType>;
 

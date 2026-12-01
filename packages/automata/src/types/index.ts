@@ -175,7 +175,7 @@ export type TAutomataReducer<
  * @template PayloadType - The type of the payload associated with each action.
  * @template NewStateType - The type of the new state after the dispatch.
  * @param action - The action payload.
- * @returns The new state of the automata and the updated context.
+ * @returns The installed `State` and `Context` for this dispatch.
  */
 export type TAutomataDispatch<
 	StateType extends TAutomataBaseStateType,

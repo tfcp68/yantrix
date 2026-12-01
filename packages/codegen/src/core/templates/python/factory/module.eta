@@ -100,21 +100,22 @@ def <%~ it.python.snakeName %>():
         _queue.clear()
         if count_dispatch:
             _current_cycle[0] += 1
+        committed = get_context()
         if event_adapter is not None:
             events = [event for transition in transitions for event in event_adapter.handle_transition(transition)]
             if events:
                 for listener in list(_emission_listeners):
                     listener(events)
-        return snapshot
+        return committed
 
     def dispatch(action_payload):
         if action_payload.get('action') not in _known_actions:
-            return {'state': _state[0], 'context': _context[0]}
+            return get_context()
         if _paused[0]:
             _queue.append(action_payload)
         elif not _disabled[0]:
             return _commit([*_queue, action_payload], True)
-        return {'state': _state[0], 'context': _context[0]}
+        return get_context()
 
     def on_emitted_events(listener):
         _emission_listeners[listener] = None
@@ -141,6 +142,9 @@ def <%~ it.python.snakeName %>():
 
     def destroy():
         _queue.clear()
+        _emission_listeners.clear()
+        if event_adapter is not None:
+            event_adapter._clear()
 
     return {
         'state': lambda: _state[0],

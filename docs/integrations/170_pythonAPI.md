@@ -76,6 +76,9 @@ A new `FSM` runs its initial `Reducer` once at cycle 1. Construction publishes n
 `disable()` preserves queued `Actions` and `disable(True)` discards them. Calling `resume()` while disabled preserves the queue.
 After `enable()`, the next `resume()` or unpaused dispatch replays it.
 
+When an `FSM` is paused or disabled, `dispatch()` returns the installed `State` and `Context`.
+Paused `Actions` run their `Reducers` on replay. An unpaused, disabled `FSM` discards new `Actions`.
+
 The cycle starts at 1. An enabled, unpaused dispatch of a declared `Action` advances it once, even when the `Action`
 has no transition. Replaying a queue through `resume()` leaves the cycle unchanged.
 

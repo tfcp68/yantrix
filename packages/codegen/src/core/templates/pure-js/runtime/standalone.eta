@@ -26,6 +26,10 @@ export function createEventAdapter() {
   const _emitters = new Map();
   const _listeners = new Map();
   return {
+    _clear() {
+      _emitters.clear();
+      _listeners.clear();
+    },
     addEventEmitter(stateId, fn) {
       if (!_emitters.has(stateId)) _emitters.set(stateId, []);
       _emitters.get(stateId).push(fn);

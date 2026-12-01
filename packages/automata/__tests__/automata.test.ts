@@ -521,18 +521,21 @@ describe(`automata`, () => {
 			).toThrowError();
 		});
 
-		it('uses machine-owned state and rejects invalid actions before previewing the queue', () => {
+		it('defers reduction until replay and uses the installed State and Context', () => {
 			const reducer = vitest.fn(testReducer(sampleState));
 			sampleInstance.init({ ...state, rootReducer: reducer });
 			const envelope = { ...sampleAction, state: -1, context: null };
-			sampleInstance.pause().dispatch(envelope);
-			expect(reducer).toHaveBeenCalledWith({ ...sampleAction, ...state });
-
-			reducer.mockClear();
+			expect(sampleInstance.pause().dispatch(envelope)).toEqual(state);
 			expect(() => sampleInstance.dispatch({ action: -1, payload: null })).toThrow();
+			sampleInstance.disable().resume();
+			expect(sampleInstance.dispatch(sampleAction)).toEqual(state);
 			expect(reducer).not.toHaveBeenCalled();
-			sampleInstance.resume();
+			expect(sampleInstance.getActionQueue()).toEqual([envelope]);
+
+			sampleInstance.enable().resume();
+			expect(reducer).toHaveBeenCalledTimes(1);
 			expect(reducer).toHaveBeenCalledWith({ ...sampleAction, ...state });
+			expect(sampleInstance.getContext()).toEqual(reducer.mock.results[0]?.value);
 		});
 
 		it('is pure function', () => {
@@ -572,15 +575,10 @@ describe(`automata`, () => {
 				sampleInstance.disable();
 				sampleInstance.resume();
 			});
-			it('returns new Context without altering Action Queue or changing internal Context', () => {
+			it('returns the installed Context and leaves the Action Queue unchanged', () => {
 				const result = sampleInstance.dispatch(sampleAction);
-				const reducer = sampleInstance.getReducer();
-				if (!reducer) {
-					throw new Error('reducer is null');
-				}
-				const expectedResult = reducer({ ...state, ...sampleAction });
 				expect(sampleInstance.getContext()).toEqual(state);
-				expect(result).toEqual(expectedResult);
+				expect(result).toEqual(state);
 				expect(sampleInstance.getActionQueue()).toEqual(aQueue);
 				expect(sampleInstance.getActionQueue().length).toBe(0);
 			});
@@ -596,15 +594,10 @@ describe(`automata`, () => {
 				sampleInstance.enable();
 				sampleInstance.pause();
 			});
-			it('returns new Context, adding Action to Action Queue and not changing internal Context', () => {
+			it('returns the installed Context and adds the Action to the queue', () => {
 				const result = sampleInstance.dispatch(sampleAction);
-				const reducer = sampleInstance.getReducer();
-				if (!reducer) {
-					throw new Error('reducer is null');
-				}
-				const expectedResult = reducer({ ...state, ...sampleAction });
 				expect(sampleInstance.getContext()).toEqual(state);
-				expect(result).toEqual(expectedResult);
+				expect(result).toEqual(state);
 				expect(sampleInstance.getActionQueue()).toEqual([...aQueue, sampleAction]);
 				expect(sampleInstance.getActionQueue().length).toBe(1);
 			});
@@ -620,15 +613,10 @@ describe(`automata`, () => {
 				sampleInstance.disable();
 				sampleInstance.pause();
 			});
-			it('returns new Context, adding Action to Action Queue and not changing internal Context', () => {
+			it('returns the installed Context and adds the Action to the queue', () => {
 				const result = sampleInstance.dispatch(sampleAction);
-				const reducer = sampleInstance.getReducer();
-				if (!reducer) {
-					throw new Error('reducer is null');
-				}
-				const expectedResult = reducer({ ...state, ...sampleAction });
 				expect(sampleInstance.getContext()).toEqual(state);
-				expect(result).toEqual(expectedResult);
+				expect(result).toEqual(state);
 				expect(sampleInstance.getActionQueue()).toEqual([...aQueue, sampleAction]);
 				expect(sampleInstance.getActionQueue().length).toBe(1);
 			});

@@ -1,44 +1,45 @@
 
 def create_event_bus(bus_id, factories):
-    bus = _EventBus('<%~ it.eventBusOrder %>')
     automatas = {name: factory() for name, factory in factories.items()}
+    machines = []
+    subscriptions = []
     for name, machine in automatas.items():
-        if machine.get('event_adapter') is not None and not callable(machine.get('on_emitted_events')):
+        subscribe = machine.get('on_emitted_events')
+        if machine.get('event_adapter') is None and subscribe is None:
+            continue
+        if not callable(subscribe):
             raise TypeError(f'Machine "{name}" must implement on_emitted_events(listener); regenerate the machine or update its factory')
-
-    def forward(events):
-        bus.dispatch(*events)
-
-    detach = []
-    try:
-        for machine in automatas.values():
-            if machine.get('event_adapter') is not None:
-                unsubscribe = machine['on_emitted_events'](forward)
-                if not callable(unsubscribe):
-                    raise TypeError('on_emitted_events(listener) must return an unsubscribe function')
-                detach.append(unsubscribe)
-    except Exception:
-        for unsubscribe in detach:
-            unsubscribe()
-        raise
+        subscriptions.append((name, subscribe))
 
     def handle(event_meta):
-        for machine in automatas.values():
+        for machine in machines:
             adapter = machine.get('event_adapter')
             if adapter is not None:
                 for action in adapter.handle_event(event_meta):
                     machine['dispatch'](action)
 
-    subscriptions = list(event_dictionary.values())
-    for event_id in subscriptions:
-        bus.subscribe(event_id, handle)
+    bus = _EventBus('<%~ it.eventBusOrder %>', handle)
+
+    def forward(events):
+        bus.dispatch(*events)
+
+    detach = []
 
     def cleanup():
+        machines.clear()
         for unsubscribe in detach:
             unsubscribe()
         detach.clear()
-        for event_id in subscriptions:
-            bus.unsubscribe(event_id, handle)
-        subscriptions.clear()
 
+    try:
+        for name, subscribe in subscriptions:
+            unsubscribe = subscribe(forward)
+            if not callable(unsubscribe):
+                raise TypeError(f'Machine "{name}" must return an unsubscribe function from on_emitted_events(listener)')
+            detach.append(unsubscribe)
+    except Exception:
+        cleanup()
+        raise
+
+    machines.extend(automatas.values())
     return bus, automatas, cleanup

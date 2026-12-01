@@ -677,6 +677,7 @@ const receiverInput = `stateDiagram-v2
 note left of Idle
 	+Init
 	subscribe/FsmSignal Trigger
+	subscribe/receiverOnly Reset
 end note
 `;
 
@@ -705,7 +706,7 @@ print('ok')
 
 	it('checks eventful factories before attaching and accepts an eventless factory', () => {
 		const script = `
-from py_receiver_generated import create_event_bus, create_receiver
+from py_receiver_generated import create_event_bus, create_receiver, event_dictionary, has_state
 attached = []
 machine = create_receiver()
 def attach(listener):
@@ -722,15 +723,81 @@ else:
     raise AssertionError('Expected an incompatible eventful factory to fail')
 assert attached == []
 outdated['on_emitted_events'] = lambda listener: None
+def replay(listener):
+    listener([{'event': event_dictionary['FsmSignal'], 'meta': {}}])
+    return attach(listener)
 try:
-    create_event_bus('sessions', {'first': lambda: machine, 'outdated': lambda: outdated})
+    create_event_bus('sessions', {
+        'first': lambda: machine, 'replays': lambda: {'on_emitted_events': replay}, 'outdated': lambda: outdated,
+    })
 except TypeError as error:
     assert 'unsubscribe' in str(error), error
 else:
     raise AssertionError('Expected an invalid unsubscribe function to fail')
 assert attached == []
-bus, machines, cleanup = create_event_bus('empty', {'empty': lambda: {'event_adapter': None}})
+assert has_state(machine, 'Idle')
+try:
+    create_event_bus('invalid', {'first': lambda: machine, 'broken': lambda: {'on_emitted_events': 123}})
+except TypeError as error:
+    assert 'broken' in str(error), error
+else:
+    raise AssertionError('Expected an invalid emission hook to fail')
+assert attached == []
+bus, machines, cleanup = create_event_bus('external', {
+    'empty': lambda: {}, 'emitOnly': lambda: {'on_emitted_events': attach},
+})
+seen = []
+event = {'event': 123, 'meta': {}}
+bus.subscribe(event['event'], seen.append)
+publish, = attached
+publish([event])
+assert seen == [event]
 cleanup()
+assert attached == []
+`;
+		execFileSync(pythonCmd!, ['-c', script], { cwd: generatedDir, timeout: 10000 });
+	});
+
+	it('routes shared and receiver-only Events across independently generated modules', () => {
+		const script = `
+import py_sender_generated as sender
+import py_receiver_generated as receiver
+
+class ExternalAdapter:
+    def handle_event(self, event):
+        return [event] if event['event'] == -1 else []
+
+external_actions = []
+def external():
+    return {
+        'event_adapter': ExternalAdapter(),
+        'dispatch': external_actions.append,
+        'on_emitted_events': lambda callback: lambda: None,
+    }
+
+bus, machines, cleanup = sender.create_event_bus('independent', {
+    'sender': sender.create_sender, 'receiver': receiver.create_receiver, 'external': external,
+})
+assert 'receiverOnly' not in sender.event_dictionary
+assert sender.event_dictionary['FsmSignal'] == receiver.event_dictionary['FsmSignal']
+private_event = {'event': receiver.event_dictionary['receiverOnly'], 'meta': {}}
+seen = []
+bus.subscribe(private_event['event'], seen.append)
+machines['sender']['dispatch'](sender.create_action('Send', {}))
+assert receiver.has_state(machines['receiver'], 'Active')
+bus.dispatch(private_event)
+assert receiver.has_state(machines['receiver'], 'Idle')
+external_event = {'event': -1, 'meta': {}}
+bus.dispatch(external_event)
+assert external_actions == [external_event]
+machines['external']['event_adapter'] = None
+bus.dispatch(external_event)
+assert external_actions == [external_event]
+machines['external']['event_adapter'] = ExternalAdapter()
+cleanup()
+bus.dispatch(external_event, private_event)
+assert external_actions == [external_event]
+assert seen == [private_event, private_event]
 `;
 		execFileSync(pythonCmd!, ['-c', script], { cwd: generatedDir, timeout: 10000 });
 	});
@@ -800,6 +867,68 @@ print('ok')
 `.trim();
 		const out = execFileSync(pythonCmd!, ['-c', script.replace(/\n/g, '; ')], { encoding: 'utf8', timeout: 10000 });
 		expect(out.trim()).toBe('ok');
+	});
+
+	it('dispatch returns a detached snapshot of its own transition even after reentrant delivery', () => {
+		const script = `
+import py_sender_generated as sender
+machine = sender.create_sender()
+send = sender.create_action('Send', {})
+reset = sender.create_action('Reset', {})
+
+def check(result, expected):
+    assert result == {'state': sender.get_state(expected), 'context': {}}, result
+    result['context']['external'] = True
+    assert machine['context']() == {}
+
+machine['pause']()
+check(machine['dispatch'](send), 'Off')
+machine['disable'](True)
+machine['resume']()
+check(machine['dispatch'](send), 'Off')
+machine['enable']()
+check(machine['dispatch']({'action': -1, 'payload': {}}), 'Off')
+check(machine['dispatch'](send), 'On')
+check(machine['dispatch'](send), 'On')
+machine['dispatch'](reset)
+machine['on_emitted_events'](lambda events: machine['dispatch'](reset))
+check(machine['dispatch'](send), 'On')
+assert sender.has_state(machine, 'Off')
+`;
+		execFileSync(pythonCmd!, ['-c', script], { cwd: generatedDir, timeout: 10000 });
+	});
+
+	it('destroy disconnects queued Actions and bus traffic in both directions', () => {
+		const script = `
+import py_sender_generated as sender
+import py_receiver_generated as receiver
+bus, machines, cleanup = sender.create_event_bus('teardown', {
+    'sender': sender.create_sender, 'receiver': receiver.create_receiver, 'live': receiver.create_receiver,
+})
+machine = machines['sender']
+signal = sender.event_dictionary['FsmSignal']
+events = []
+batches = []
+bus.subscribe(signal, events.append)
+unsubscribe = machine['on_emitted_events'](batches.append)
+send = sender.create_action('Send', {})
+machine['pause']()
+machine['dispatch'](send)
+machine['destroy']()
+machine['resume']()
+assert sender.has_state(machine, 'Off')
+machines['receiver']['destroy']()
+bus.dispatch({'event': signal, 'meta': {}})
+assert receiver.has_state(machines['receiver'], 'Idle')
+assert receiver.has_state(machines['live'], 'Active')
+machine['event_adapter'].add_event_emitter(sender.get_state('On'), lambda transition: {'event': signal})
+machine['dispatch'](send)
+assert len(events) == 1 and not batches, (events, batches)
+unsubscribe()
+cleanup()
+cleanup()
+`;
+		execFileSync(pythonCmd!, ['-c', script], { cwd: generatedDir, timeout: 10000 });
 	});
 
 	it('starts listeners registered during delivery on the next Event', () => {

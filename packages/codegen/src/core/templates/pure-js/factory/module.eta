@@ -70,17 +70,19 @@ export function create<%~ it.className %>() {
     if (events.length) {
       for (const listener of emissionListeners) listener(events);
     }
-    return snapshot;
-  };
-
-  const dispatch = (actionPayload) => {
-    if (!declaredActions.has(actionPayload.action)) return { state: _state, context: _context };
-    if (_paused) { _queue.push(actionPayload); return { state: _state, context: _context }; }
-    if (_disabled) return { state: _state, context: _context };
-    return _commit([..._queue, actionPayload], true);
+    return { state: snapshot.state, context: { ...snapshot.context } };
   };
 
   const getContext = () => ({ state: _state, context: { ..._context } });
+  const dispatch = (actionPayload) => {
+    if (!declaredActions.has(actionPayload.action)) return getContext();
+    if (_paused) {
+      _queue.push(actionPayload);
+      return getContext();
+    }
+    if (_disabled) return getContext();
+    return _commit([..._queue, actionPayload], true);
+  };
 
   const pause = () => { _paused = true; return instance; };
   const resume = () => {
@@ -94,7 +96,11 @@ export function create<%~ it.className %>() {
     if (clearQueue) _queue = [];
     return instance;
   };
-  const destroy = () => { _queue = []; };
+  const destroy = () => {
+    _queue = [];
+    emissionListeners.clear();
+    eventAdapter._clear();
+  };
 
   const instance = {
     get state() { return _state; },

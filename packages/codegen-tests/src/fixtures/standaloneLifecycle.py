@@ -27,7 +27,7 @@ def run(module, commands):
                 if operation == 'direct':
                     name, value = args
                     result = machine['dispatch']({'action': module['actions_dictionary'][name], 'payload': {'value': value}})
-                    row['resultKeys'] = sorted(result)
+                    row['result'] = {**result, 'state': states[result['state']], 'context': dict(result['context'])}
                 elif operation == 'event':
                     name, value = args
                     bus.dispatch({'event': module['event_dictionary'][name], 'meta': {'value': value}})
