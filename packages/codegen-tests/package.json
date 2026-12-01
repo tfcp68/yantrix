@@ -63,5 +63,9 @@
 		"@yantrix/storage": "workspace:^",
 		"@yantrix/utils": "workspace:^",
 		"@yantrix/yantrix-parser": "workspace:^"
+	},
+	"devDependencies": {
+		"mdast-util-from-markdown": "2.0.2",
+		"unist-util-visit": "5.0.0"
 	}
 }

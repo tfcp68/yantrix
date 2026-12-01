@@ -4,12 +4,7 @@ title: Reducers
 
 # Reducers
 
-Reducers are a subset of [fold functions](<https://en.wikipedia.org/wiki/Fold_(higher-order_function)>) that have
-signature of
-
-```
-(previousState, action) -> newState
-```
+Reducers are a subset of [fold functions](<https://en.wikipedia.org/wiki/Fold_(higher-order_function)>) with the signature `(previousState, action) -> newState`.
 
 Most importantly, reducers are [pure functions](https://en.wikipedia.org/wiki/Pure_function). That means the updated
 data state is dependent solely on the current `State` and whatever data is carried with `Action`
@@ -18,13 +13,13 @@ All `Reducers` are called within `FSM`s, that are generated with code from Yantr
 
 ## Directive
 
-Reducers in Yantrix starts with `#` directive followed by braces:
+A reducer starts with `#{...}`. The following alternatives set `newState` from the previous `Context` or the incoming `Payload`, respectively.
 
 ```
-''' Sets "newState" Context value equal to "previousState" value of current Context
 #{ newState } <= #previousState
+```
 
-''' Sets "newState" Context value equal to "actionPayload" of invoked Action
+```
 #{ newState } <= $actionPayload
 ```
 
@@ -40,31 +35,27 @@ For more info, see [Data Objects](100_data_objects.md)
 
 Every `Reducer` can reference any number of variable names on both left and right side of `Reducer`. All required properties are added to the `Context` dynamically, if needed. But each key can be listed only once.
 
-If there are more properties in `Target Object` than in `Source Object` , excessive`Target Object` properties are left empty (`Null`).
-
-If there're more properties in `Source Object` than in `Target Object`, such a diagram will throw an error
+The reducer maps source values to target properties in order. With two source values, only the first two targets receive assignments.
 
 ```
-''' assigns Null to the latter property, and copieis the rest
-#{ property1, property2, property 3 } <= #property2, #property3
-
-''' copies values in order of reference
-# { property1, property2, property 3 } <= $payloadA, $payloadB, $payloadC
-
-''' throws an error due to excessive properties on the right side
-# { property1, property 2} <= $payloadA, $payloadB, $payloadC
+#{ property1, property2, property3 } <= #property2, #property3
 ```
 
-As high-order functions, `Reducers` can invoke other `Functions`, including those which can dereference both at the same
-time
+```
+#{ property1, property2, property3 } <= $payloadA, $payloadB, $payloadC
+```
+
+The following example is intentionally invalid. It supplies three values for two target properties.
 
 ```
-''' functions are called by composition. Here we use "foo" property of the `Context`
-#{ foo } <=  add(#foo, random(0, 1))
+#{ property1, property2 } <= $payloadA, $payloadB, $payloadC
+```
 
-''' any combination of Context or Payload properties can be referenced
-#{ foo } <= add (#foo, #bar, someFunc(#foo, #bar))
-#{ accumulatedValue } <= add( $payloadValueA, $payloadValueB )
+Reducers can compose functions and read from both `Context` and `Payload`.
+
+```
+#{ foo } <= add(#foo, round($delta))
+#{ accumulatedValue } <= add(#accumulatedValue = 0, $payloadValueA, $payloadValueB)
 ```
 
 For more info, see [Expressions](130_expressions.html) and [`Functions`](140_functions.html)
