@@ -86,19 +86,25 @@ The same `Action`s as above can be applied to disabled `State`s, allowing to cha
 stateDiagram-v2
 	[*] --> FILL: RESET (options)
 	FILL --> ENABLED: [-]
-	ENABLED --> SELECTED: SELECT (index = 0)
+	ENABLED --> SELECTED: SELECT (index)
 	SELECTED --> ENABLED: [-]
 	ENABLED --> DISABLED: DISABLE
 	DISABLED --> ENABLED: ENABLE
 	ENABLED --> SELECTED: UNSET
-	note left of FILL
+	note left of ENABLED
 		+Init
+		#{options=[], selectedIndex=-1}
+	end note
+	note right of DISABLED
+		#{options, selectedIndex}
+	end note
+	note left of FILL
 		+ByPass
 		#{options, selectedIndex} <= coalesce($options, #options), -1
 	end note
 	note right of SELECTED
 		+ByPass
-		#{selectedIndex} <= $index=-1
+		#{options, selectedIndex} <= #options, $index=-1
 	end note
 ```
 
@@ -124,7 +130,7 @@ the more beautiful and _best-practice_ approach to it though would look like thi
 stateDiagram-v2
 direction LR
 [*]-->Init:CALL
-Init-->Loading: CALL
+Init-->Loading: [-]
 Loading-->Ready: SUCCESS
 Loading-->Error: FAIL
 note left of Init
@@ -141,28 +147,27 @@ stateDiagram-v2
 	CLOSED --> OPEN: OPEN
 	OPEN --> CLOSED: CLOSE
 	OPEN --> SELECTED: SELECT (index)
-	SELECTED --> CLOSED: CLOSE
-	note left of INIT
+	SELECTED --> CLOSED: [-]
+	note left of CLOSED
 		+Init
+		#{ items = [], selectedIndex = -1 }
+	end note
+	note left of INIT
 		+ByPass
-		#{ items, selectedIndex } <= sortBy($optionsList, 'id'), 0
+		#{ items, selectedIndex } <= sort($optionsList = [], 'id'), 0
 	end note
 	note right of SELECTED
 		+ByPass
-		#{ selectedIndex } <= (index)
+		#{ items, selectedIndex } <= #items, $index
 	end note
 note left of [*]
-#( items = [], selectedIndex = -1 }
+#{ items, selectedIndex }
 end note
 ```
 
--   `+Init` marks that **INIT** is the initial `State` of the `FSM`.
--   `+ByPass` also implies that transition through this `State` is synchronous, i.e. the `State` is [intermediary](#intermediary-states). That is emphasized by a special descriptor of the outgoing `Action`: **[-]**
--   `#{items, selectedIndex}` describes a shape of `Context` for all `States`. `items` is the list of dropdown values, and `selectedIndex` stores currently selected item. Without extra expressions these values are copied from the preceding `Context`
--   `#{items=[], selectedIndex = 0}` sets the initial value for that `Context`
--   `#{items, selectedIndex} <= sortBy($optionsList, 'id'), 0` fills both `Context` properties from `Payload`:
-    -   `items` is a sorted `optionsList` property, assuming it's a List of Objects that have property of `id`.
-    -   `selectedIndex` is set to 0, when the list of options is externally updated
+-   `+Init` starts the dropdown in **CLOSED**. After **RESET** or **SELECT**, the `+ByPass` on **INIT** or **SELECTED** automatically returns it to **CLOSED** along the `[-]` edge.
+-   The default note makes `items` and `selectedIndex` available in every state. **CLOSED** supplies their initial defaults, an empty list and `-1` for no selection.
+-   **RESET** sorts the supplied options by `id` and sets `selectedIndex` to 0. **SELECT** keeps the list and stores the index supplied in its payload.
 
 ### Event integration
 
@@ -177,37 +182,33 @@ stateDiagram-v2
 	OPEN --> SELECTED: SELECT (index)
 	SELECTED --> CLOSED: CLOSE
 	note right of INIT
-		+Init
 		+ByPass
-		#{ items, selectedIndex } <= sortBy($optionsList, 'id'), 0
+		#{ items, selectedIndex } <= sort($optionsList = [], 'id'), 0
 	end note
 	note left of CLOSED
-		subscribe/click => OPEN
+		+Init
+		#{ items = [], selectedIndex = -1 }
+		subscribe/openRequested OPEN
 		emit/dropdownClose
 	end note
 	note left of SELECTED
-		#{ selectedIndex } <= (index)
-		emit/selected (index) <= #{ selectedIndex }
+		#{ items, selectedIndex } <= #items, $index
+		emit/selected ($index) <= #{ selectedIndex }
 		subscribe/selected CLOSE
 	end note
 	note right of OPEN
 		emit/dropdownOpen
-		subscribe/click SELECT (index)
+		subscribe/optionClicked SELECT ($index)
 		subscribe/clickOutside CLOSE
 	end note
 note left of [*]
-#( items = [], selectedIndex = -1 }
+#{ items, selectedIndex }
 end note
 ```
 
--   `subscribe/click => OPEN` in **CLOSED** state produces **OPEN** `Action` on incoming `click` `Event`, which
-    transitions the `FSM` into **OPEN** state
--   likewise, `subscribe/click SELECT (index)` produces **SELECT** `Action` and passes `index` property
-    from `Event Meta` to its `Payload`, which transitions the `FSM` into the **SELECTED** `State`
--   `subscribe/clickOutside => CLOSE` produces a **CLOSE** `Action` to return the dropdown to the
-    original `State` (**CLOSED**)
--   Both **CLOSED** and **OPEN** `States` emit corresponding `Events`, that are pipelined into `Event Bus` and connect the component to others.
--   **SELECTED** is another sort of [intermediary State](#intermediary-states): while `emit/selected (index) <= #{ selectedIndex }` lets the `Event Bus` know
-    which item was selected, at the same time `subscribe/selected => CLOSE` transitions the `FSM`
-    back to **CLOSED** `State` via **CLOSE** `Action`. It behaves similar to **INIT** `State` &ndash; the `FSM` goes through it. However, unlike that case, here it will emit `Event` and wait for its settlement before it runs further
-    processing.
+-   `subscribe/openRequested OPEN` dispatches **OPEN**, which opens a closed dropdown.
+-   `subscribe/optionClicked SELECT ($index)` copies `index` from the event metadata into the **SELECT** payload. An open dropdown enters **SELECTED** and records the index.
+-   `emit/selected ($index) <= #{selectedIndex}` publishes the selected index. The `subscribe/selected CLOSE` subscription dispatches **CLOSE** and returns the dropdown to **CLOSED**.
+-   `subscribe/clickOutside CLOSE` also closes an open dropdown. **CLOSED** emits `dropdownClose` on entry, and **OPEN** emits `dropdownOpen`.
+
+Subscriptions receive events in every state. Distinct event names let the UI send an open request and an option click independently.

@@ -67,14 +67,14 @@ Whenever you list a value on the left side of a `Reducer`, it is added to a `Con
 
 ```mermaid
 stateDiagram-v2
-	A
+	[*] --> A: Reset
 	note left of A
 		#{value}
 	end note
 ```
 
 Every `State` has its own shape of `Context`, but if they are explicitly listed and have identical names &ndash; they
-are copied by default. Members that are not mentioned are not copied
+are copied by default. A and B both copy `value1`. Only A declares `value2`, and only B declares `value3`.
 
 ```mermaid
 stateDiagram-v2
@@ -82,11 +82,9 @@ stateDiagram-v2
 	A --> B: ACTION
 	B --> A: ACTION
 	note left of A
-		''' value1 is copied, value3 is lost
 		#{ value1, value2 = '' }
 	end note
 	note right of B
-		''' value1 is copied, value2 is lost
 		#{ value1, value3 = 0 }
 	end note
 ```
@@ -145,8 +143,7 @@ stateDiagram-v2
 	end note
 ```
 
-Here, whenever a **START** Action is dispatched into a `FSM`, `Payload` _must_ contain a `counter` property, which
-always brings the FSM to **INIT** `State` and sets `Context` property with the same name. **INIT** `State` itself is
+Here, whenever a **START** Action is dispatched into a `FSM`, the FSM enters **INIT** and copies `counter` from the `Payload` into the `Context`, using 10 as the default. **INIT** `State` itself is
 marked [`+ByPass`](#bypass). After **INIT** copies `counter` into its `Context`, the `FSM` takes the automatic
 `[-]` transition to **WORKING** with that updated `Context` and an empty `Payload`.
 
@@ -154,7 +151,7 @@ marked [`+ByPass`](#bypass). After **INIT** copies `counter` into its `Context`,
 
 In the last diagram there is a `Fork` following **WORKING** `State`. Dispatching a **REDUCE** `Action` at that state
 will transition to one of two `States` depending on the [`Predicate`](150_predicates.html) execution result.
-If `isGreater(#value,#counter)` resolves to a truthy **Binary**,
+If `isGreater($value, #counter)` resolves to a truthy **Binary**,
 this `Action` will transition the `FSM` into **END** `State`.
 If not, the same `Payload` will be invoked upon **WORKING** `State` again.
 
@@ -169,7 +166,7 @@ stateDiagram-v2
    state Fork <<choice>>
 
    Fork --> State1: isGreater($value, #counter)
-   Fork --> State2: isZero($value)
+   Fork --> State2: isEqual($value, 0)
    Fork --> State3
 ```
 **Notice:** There can be only one default path for any given `Fork`, which means that only one path can be created without an attached [`Predicate`](150_predicates.html).
@@ -186,7 +183,7 @@ stateDiagram-v2
    state Fork2 <<choice>>
 
    Fork --> State1: isGreater($value, #counter)
-   Fork --> State2: isZero($value)
+   Fork --> State2: isEqual($value, 0)
    Fork --> Fork2
    Fork2 --> State3: isNegative(#counter)
    Fork2 --> State4: isPositive(#counter)

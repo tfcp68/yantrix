@@ -13,14 +13,14 @@ like `not`, `and` and so on.
 
 ### Examples
 
--   check the oddity of value: `isEven(value)`
--   compare two numbers: `isGreater(value, reference)`
--   compare with a constant: `isLowerOrEqual(value, 0)`
--   test if a sample is in the set: `includes(listValue, sample)`
+-   check whether a value is even: `isEven(#value)`
+-   compare two numbers: `isGreater(#value, #reference)`
+-   compare with a constant: `isLessOrEqual(#value, 0)`
+-   test if a sample is in the set: `contains(#listValue, $sample)`
 -   test if any condition succeeds:
 
 ```
-any(isGreater(value, 0), not(includes(listValue, 'sample')), isGreater(len(stringValue), 0))
+#{matches} <= any(isGreater(#value, 0), not(contains(#listValue, 'sample')), isGreater(len(#stringValue), 0))
 ```
 
 ## `Model Predicates`
@@ -89,8 +89,8 @@ designed to create decision branching within `Forks` and create domain-specific 
 ### Examples
 
 -   `isRequestComplete()`
--   `isFocused(input_id)`
--   `hasItemsinQueue(queue)`
+-   `isFocused(#inputId)`
+-   `hasItemsInQueue(#queue)`
 
 ## Built-Ins: Binary Predicates
 

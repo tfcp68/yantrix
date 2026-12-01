@@ -5,9 +5,9 @@ import runpy
 import sys
 
 
-def run(module, batches):
+def run(module, batches, **options):
     ids = module['event_dictionary']
-    store = module['ModelStore']({'count': 0, 'label': 'initial'})
+    store = module['ModelStore']({'count': 0, 'label': 'initial'}, **options)
     observers = []
     store.subscribe(lambda next_model, previous: observers.append([previous, next_model]))
     scheduler = module['EffectScheduler'](store)
@@ -55,4 +55,9 @@ def run(module, batches):
 
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(sys.argv[1]).resolve().parent))
-    print(json.dumps(run(runpy.run_path(sys.argv[1]), json.load(sys.stdin))))
+    module = runpy.run_path(sys.argv[1])
+    batches = json.load(sys.stdin)
+    print(json.dumps({
+        'default': run(module, batches),
+        'frozen': run(module, batches, freeze=True, validate_serializable=True),
+    }))

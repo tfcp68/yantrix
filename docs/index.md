@@ -97,8 +97,11 @@ Every `State` is independent on another and difference between `States` is _qual
 -   Slider is being switched to a particular position
 -   Slider is being nudged left or right
 
+This fragment lists the slider states. The next example adds transitions between them.
+
 ```mermaid
 stateDiagram-v2
+	%% Yantrix fragment: states only
 	direction TB
 	RESETTING
 	ENABLED
