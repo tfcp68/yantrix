@@ -6,7 +6,7 @@ import { generateAutomataFromStateDiagram, ModuleNames } from '@yantrix/codegen'
 import { createStateDiagram, parseStateDiagram } from '@yantrix/mermaid-parser';
 import c from 'ansis';
 import { TLanguage } from '../../types/common';
-import { DISABLE_FLAGS, EVENT_BUS_ORDERS, EXIT_ERROR_CODE, EXIT_SUCCESS_CODE, LANGUAGES } from '../../utils/constants';
+import { DISABLE_FLAGS, EVENT_BUS_ORDERS, EXIT_ERROR_CODE, EXIT_SUCCESS_CODE, getLanguageLabel, LANGUAGES } from '../../utils/constants';
 import { isGitClean, isJSON } from '../../utils/utils';
 
 export async function interactive() {
@@ -63,7 +63,7 @@ export async function interactive() {
 				message: 'Select the language for the generated Automata',
 				options: LANGUAGES.map(lang => ({
 					value: lang,
-					label: lang,
+					label: getLanguageLabel(lang),
 				})),
 			});
 		},

@@ -4,15 +4,11 @@ title: Integrations
 
 # Integrations
 
-Yantrix is supposed to be used as an intermediary tool that provides your more complicated app with standalone modules. Still, the functionality of [Yantrix syntax](../syntax/) has to be implemented in each supported language independently, meaning that at any given moment there might be features that are not supported in some languages yet. The reference implementation of Yantrix is Typescript, and most features will be delivered there at first place. Other supported languages are:
+TypeScript is the reference target. JavaScript and TypeScript offer class-based machines for the application runtime and pure dialects for standalone machines. Python generates standalone machines. Java emits experimental source for learning. See the [language support matrix and 1.0 roadmap](100_language_support.html).
 
--   Javascript (class-based and [pure/zero-dep](160_pureAPI.html))
--   TypeScript (class-based and [pure/zero-dep](160_pureAPI.html))
--   Python
--   Java
-
-See [Language Support](100_language_support.html) for details.
-For the generated API of pure dialects and Python, see [Pure Dialects & Python API](160_pureAPI.html).
+- [Class-based JavaScript and TypeScript API](150_JSAPI.html)
+- [Pure JavaScript and TypeScript API](160_pureAPI.html)
+- [Python API](170_pythonAPI.html)
 
 ## Tooling
 

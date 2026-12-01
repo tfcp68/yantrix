@@ -12,7 +12,7 @@ title: Codegen Architecture Overview
 | TypeScript | `TypeScriptCodegen` | Single `.ts` | Class, extends `GenericAutomata` | `@yantrix/core` | Class instance |
 | PureJavaScript | `PureJavaScriptCodegen` | Single `.js` | Functional factory, zero imports | Inline builtins | Plain object with getters |
 | PureTypeScript | `PureTypeScriptCodegen` | `.js` + `.d.ts` | Functional factory + type declarations | Inline builtins | Typed plain object |
-| Python | `PythonCodegen` (standalone) | Single `.py` | Functional factory, zero imports | `pydash` (runtime peer) | Dict with lambda accessors |
+| Python | `PythonCodegen` (standalone) | Single `.py` | Functional factory | Python standard library | Dict with lambda accessors |
 
 Inheritance: `JavaScriptCodegen` is the base for `TypeScriptCodegen` (adds `hasTypes: true`),
 `PureJavaScriptCodegen` (adds inlined builtins, no imports), and `PureTypeScriptCodegen`

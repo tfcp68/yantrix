@@ -1,7 +1,11 @@
-import { IGenerateOptions, Modules } from '@yantrix/codegen';
+import { IGenerateOptions, ModuleNames, Modules } from '@yantrix/codegen';
 import { TLanguage } from '../types/common';
 
 export const LANGUAGES = Object.keys(Modules) as TLanguage[];
+
+export function getLanguageLabel(language: TLanguage): string {
+	return language === ModuleNames.Java ? 'java (experimental source tables only)' : language;
+}
 
 export const EVENT_BUS_ORDERS: ReadonlyArray<NonNullable<IGenerateOptions['eventBusOrder']>> = ['fifo', 'lifo'];
 

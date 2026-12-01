@@ -254,26 +254,12 @@ it("context.cycle reflects pre-dispatch cycle", () => {
 
 ## 🐍 Layer 3: Python Execution Tests
 
-Python tests are **conditional**: they skip when Python or `pydash` is absent.
+The execution tests select an available Python interpreter with the shared probe in `src/fixtures/python.ts`. Set `PYTHON` to choose an interpreter. The generated built-ins use the standard library.
 
 ```typescript
-import { execSync } from "node:child_process";
 import { describe } from "vitest";
+import { pythonCmd } from "./fixtures/python";
 
-function isPythonAvailable(): string | null {
-	for (const cmd of ["python3", "python"]) {
-		try {
-			execSync(`${cmd} --version`, { stdio: "ignore" });
-			execSync(`${cmd} -c "import pydash"`, { stdio: "ignore" });
-			return cmd;
-		} catch {
-			// try next
-		}
-	}
-	return null;
-}
-
-const pythonCmd = isPythonAvailable();
 const describeExec = pythonCmd ? describe : describe.skip;
 ```
 
