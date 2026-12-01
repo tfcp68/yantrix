@@ -10,7 +10,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 const generatedDir = path.resolve(dirname, 'fixtures/generated');
 
 const trafficInput = `stateDiagram-v2
-	[*] --> Off: Reset (initialCounter=0)
+	[*] --> Off: Reset (initialCounter)
 	Off --> Red: Switch
 	Red --> RedYellow: Switch
 	RedYellow --> Green: Switch

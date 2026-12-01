@@ -24,7 +24,7 @@ Save this diagram as `schemas/traffic-light.mermaid`.
 
 ```mermaid
 stateDiagram-v2
-	[*] --> Off: Reset (initialCounter=0)
+	[*] --> Off: Reset (initialCounter)
 	Off --> Red: Switch
 	Red --> RedYellow: Switch
 	RedYellow --> Green: Switch

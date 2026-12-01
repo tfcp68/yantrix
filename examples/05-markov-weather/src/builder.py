@@ -35,7 +35,7 @@ def _fork(name: str) -> str:
 def build_diagram(states: list, matrix: dict) -> str:
     lines = ["stateDiagram-v2", "    direction LR", ""]
     first = states[0]
-    lines.append(f"    [*] --> {_upper(first)}: RESET (step=0)")
+    lines.append(f"    [*] --> {_upper(first)}: RESET (step)")
 
     for state in states:
         if state not in matrix:

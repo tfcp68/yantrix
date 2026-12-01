@@ -50,12 +50,14 @@ With an explicit `<=`, a target default applies when its paired source evaluates
 above as `property3 = 4` still leaves it unpaired, so it keeps the incoming value,
 including a previous `Null`. To use 4 for a missing or `Null` value, supply a third source, `#property3 = 4`.
 
-The shorthand `#{property3 = 4}` reads the incoming `property3` itself. It is equivalent to
-`#{property3} <= #property3 = 4` and preserves an incoming 0.
+With three sources, every target is paired:
 
 ```
 #{ property1, property2, property3 } <= $payloadA, $payloadB, $payloadC
 ```
+
+The shorthand `#{property3 = 4}` reads the incoming `property3` itself. It is equivalent to
+`#{property3} <= #property3 = 4` and preserves an incoming 0.
 
 The following example is intentionally invalid. It supplies three values for two target properties.
 
