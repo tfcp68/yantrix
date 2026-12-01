@@ -95,7 +95,7 @@ describe('binary conditions', () => {
 	it('accepts a missing condition and rejects values outside the Binary domain', () => {
 		expect(builtInFunctions.if(undefined, 'yes', 'no')).toBe('no');
 		expect(builtInFunctions.case(undefined, 'yes', 'no')).toBe('no');
-		for (const value of ['1', {}, [], Number.NaN, Number.POSITIVE_INFINITY]) {
+		for (const value of ['1', {}, [], Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
 			expect(() => builtInFunctions.if(value, 'yes', 'no')).toThrow(/valid binary/);
 			expect(() => builtInFunctions.case<unknown>(value, 'yes', 'no')).toThrow(/valid binary/);
 		}

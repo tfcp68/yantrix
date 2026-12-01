@@ -401,7 +401,9 @@ it.each([
 		expect(state, String(value)).toBe(mod.statesDictionary[expected ? 'Yes' : 'No']);
 		expect(context).toEqual({ choice: label, matched: label });
 	}
-	expect(() => create().dispatch({ action: mod.actionsDictionary.Evaluate, payload: { value: '1' } })).toThrow(/valid binary/);
+	for (const value of ['1', Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+		expect(() => create().dispatch({ action: mod.actionsDictionary.Evaluate, payload: { value } })).toThrow(/valid binary/);
+	}
 });
 
 it.runIf(pythonCmd)('uses Binary conditions for if, case and fork guards in Python', async () => {
@@ -415,12 +417,19 @@ for value, expected in json.load(sys.stdin):
     label = 'yes' if expected else 'no'
     assert snapshot['state'] == states_dictionary['Yes' if expected else 'No'], value
     assert snapshot['context'] == {'choice': label, 'matched': label}, value
-try:
-    create_binary_machine()['dispatch']({'action': actions_dictionary['Evaluate'], 'payload': {'value': '1'}})
-except TypeError as error:
-    assert 'valid binary' in str(error)
-else:
-    raise AssertionError('Expected invalid Binary guard to raise')
+for invalid in ('1', float('nan'), float('inf'), float('-inf')):
+    checks = (
+        lambda: create_binary_machine()['dispatch']({'action': actions_dictionary['Evaluate'], 'payload': {'value': invalid}}),
+        lambda: function_dictionary['_if'](invalid, 'yes', 'no'),
+        lambda: function_dictionary['_case'](invalid, 'yes', 'no'),
+    )
+    for check in checks:
+        try:
+            check()
+        except TypeError as error:
+            assert 'valid binary' in str(error)
+        else:
+            raise AssertionError(f'Expected invalid Binary {invalid!r} to raise')
 assert function_dictionary['_case']([[0.25, 'skip'], [[1, 'match']]], 'default') == 'match'
 `;
 	execFileSync(pythonCmd!, ['-c', program], { cwd: generatedDir, input: JSON.stringify(binaryCases), timeout: 10000 });
