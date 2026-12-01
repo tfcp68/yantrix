@@ -28,17 +28,17 @@ during transitions. Functions are categorized into three varieties:
 A `Function` can be defined "inline" at default diagram node or as an injection to Codegen, using built-in functions or previously defined ones:
 
 ```
-define/isMultiplierOf5 (x) => isEqual(mod(x, 5), 0)
-define/tg (x) => div(sin(x), cos(x))
-define/coinToss () => if(isLess(random(), 0.5), 1, 0)
+define/isMultiplierOf5(x) => isEqual(mod(x, 5), 0)
+define/tg(x) => div(sin(x), cos(x))
+define/coinToss() => if(isEqual(sample('HT', 1), 'H'), 1, 0)
 ```
 
 defined functions can be reused inside any other defined functions regardless of declaration order. The recursion is possible but not recommended
 
 ```
-define/sq (x) => mult(x,x)
-define/sumSq (x,y) => add(sq(x), sq(y))
-define/hypot (x,y) => sqrt(sumSq(x, y))
+define/sq(x) => mult(x,x)
+define/sumSq(x,y) => add(sq(x), sq(y))
+define/hypot(x,y) => sqrt(sumSq(x, y))
 ```
 Regardless of whether it's a `Transformer` or a `Predicate`, this function can be used anywhere in the same diagram or a `Slice`, including "before" the definition in the source code
 
@@ -51,7 +51,7 @@ Sometimes native syntax is just not enough. In this case you can implement certa
 Use `inject/` and `--functionFile` to supply pure functions over `Context` and `Action Payload`. Declare each function in the diagram with `inject/`.
 
 ```
-inject/<FUNCTION_NAME>
+inject/customFunction
 ```
 
 This instructs the codegen to lookup for an external function dictionary in parameters:
@@ -103,18 +103,15 @@ the `Function` belongs to:
 ### Examples
 
 `contains` is a [`Predicate`](150_predicates.html) that always returns a **Binary**, but can be called with different
-argument types:
+argument types. Each reducer below stores the result of a membership check.
 
 ```
-''' if "var" is an Object, checks if a "keyName" property exists in it
-contains(var, keyName = 'propertyName')
-
-''' if "var" is a List, it checks for an index existence instead
-contains(var, index = 1)
-
-''' if "var" is a String, checks if it contains a substring
-contains(var, substring = 'searchString')
+#{hasValue} <= contains(#record, 'value')
+#{hasItem} <= contains(#items, 1)
+#{hasSubstring} <= contains(#text, 'searchString')
 ```
+
+Use `has(#record, 'keyName')` to check an object key, or `has(#items, 1)` to check a list index.
 
 ## Built-Ins: Conditional expressions
 

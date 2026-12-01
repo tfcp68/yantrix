@@ -1,5 +1,8 @@
 
 
+import datetime as _datetime
+from decimal import Decimal as _Decimal
+from enum import Enum as _Enum
 from math import isfinite as _isfinite
 
 
@@ -20,52 +23,88 @@ class _FrozenDict(dict):
     __init__ = __setitem__ = __delitem__ = __ior__ = _reject_model_write
     clear = pop = popitem = setdefault = update = _reject_model_write
 
+    def __reduce__(self):
+        return (dict, (), None, None, iter(self.items()))
+
 
 class _FrozenList(list):
     __slots__ = ()
     __init__ = __setitem__ = __delitem__ = __iadd__ = __imul__ = _reject_model_write
     append = clear = extend = insert = pop = remove = reverse = sort = _reject_model_write
 
+    def __reduce__(self):
+        return (list, (), None, iter(self))
 
-def _prepare_model_value(value, path, freeze, validate, seen, active):
+
+def _validate_model_value(value, path, seen, active):
     if value is None or type(value) in (str, bool, int):
-        return value
+        return
     if type(value) is float:
-        if validate and not _isfinite(value):
+        if not _isfinite(value):
             raise TypeError(f'Data Model value at {path}: numbers must be finite')
-        return value
+        return
     if type(value) not in (dict, list, _FrozenDict, _FrozenList):
         raise TypeError(f'Data Model value at {path}: unsupported {type(value).__name__}')
 
     key = id(value)
-    if validate and key in active:
+    if key in active:
         raise TypeError(f'Data Model value at {path}: circular reference')
     if key in seen:
-        return seen[key]
-    copy = freeze and type(value) not in (_FrozenDict, _FrozenList)
-    if not copy and not validate:
-        return value
-    # Allocate before descending to preserve shared children and freeze-only cycles.
-    mapping = isinstance(value, dict)
-    result = value
-    if copy:
-        result = dict.__new__(_FrozenDict) if mapping else list.__new__(_FrozenList)
-    seen[key] = result
+        return
     active.add(key)
-    if mapping:
+    if isinstance(value, dict):
         for field, child in value.items():
             if type(field) is not str:
                 raise TypeError(f'Data Model value at {path}: object keys must be strings')
-            child = _prepare_model_value(child, f'{path}.{field}', freeze, validate, seen, active)
-            if copy:
-                dict.__setitem__(result, field, child)
+            _validate_model_value(child, f'{path}.{field}', seen, active)
     else:
         for index, child in enumerate(value):
-            child = _prepare_model_value(child, f'{path}[{index}]', freeze, validate, seen, active)
-            if copy:
-                list.append(result, child)
+            _validate_model_value(child, f'{path}[{index}]', seen, active)
     active.remove(key)
-    return result
+    seen.add(key)
+
+
+_IMMUTABLE_MODEL_TYPES = (
+    type(None), bool, int, float, complex, str, bytes, range, _Decimal,
+    _datetime.date, _datetime.datetime, _datetime.time, _datetime.timedelta, _datetime.timezone,
+    _FrozenDict, _FrozenList,
+)
+
+
+def _freeze_model_value(value, path, seen):
+    kind = type(value)
+    if kind in _IMMUTABLE_MODEL_TYPES:
+        return value
+    key = id(value)
+    if key in seen:
+        return seen[key]
+    if kind is dict:
+        frozen = seen[key] = dict.__new__(_FrozenDict)
+        for field, child in value.items():
+            _freeze_model_value(field, f'{path}[key]', seen)
+            dict.__setitem__(frozen, field, _freeze_model_value(child, f'{path}[{field!r}]', seen))
+        return frozen
+    if kind is list:
+        frozen = seen[key] = list.__new__(_FrozenList)
+        for index, child in enumerate(value):
+            list.append(frozen, _freeze_model_value(child, f'{path}[{index}]', seen))
+        return frozen
+    if kind is tuple:
+        items = tuple(_freeze_model_value(child, f'{path}[{index}]', seen) for index, child in enumerate(value))
+        # A list inside this tuple may already have copied the tuple through a back-reference.
+        if key not in seen:
+            seen[key] = value if all(old is new for old, new in zip(value, items)) else items
+        return seen[key]
+    if kind is frozenset:
+        for item in value:
+            _freeze_model_value(item, path, seen)
+        seen[key] = value
+        return value
+    if isinstance(value, _Enum):
+        if _freeze_model_value(value.value, path, seen) is value.value:
+            return value
+        raise TypeError(f'Data Model value at {path}: cannot freeze an Enum with a mutable value')
+    raise TypeError(f'Data Model value at {path}: cannot freeze {kind.__name__}')
 
 
 class ModelSubscriberError(Exception):
@@ -88,9 +127,9 @@ class ModelStore:
     def _prepare(self, model):
         if not isinstance(model, (dict, list)):
             raise TypeError('Data Model must be a dict or list')
-        if self._freeze or self._validate:
-            return _prepare_model_value(model, '$', self._freeze, self._validate, {}, set())
-        return model
+        if self._validate:
+            _validate_model_value(model, '$', set(), set())
+        return _freeze_model_value(model, '$', {}) if self._freeze else model
 
     def get(self):
         return self._model

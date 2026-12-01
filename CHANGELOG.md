@@ -77,6 +77,10 @@ Remove code that forwards `handleTransition()` results to an `Event Bus`, or eac
 The initial `Reducer` runs at construction with an empty payload. Give payload reads in it a default, for example
 `$value = 0`.
 
+When a reducer lists more target properties than source values, regeneration now preserves every unpaired target
+in the new context. Each takes its incoming value, or `null` (`None` in Python) if absent. Consumers that test for
+a missing key will now find that key present.
+
 In pure JavaScript and pure TypeScript, `FSMs` loaded in one realm share `Event` IDs by name. When two names have the
 same generated hash, the runtime ID depends on load order and can differ from the value in the generated file.
 

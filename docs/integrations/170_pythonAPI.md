@@ -206,13 +206,42 @@ that order. The committed model remains available through `get()`.
 
 ### Development checks
 
-`freeze` and `validate_serializable` are independent keyword options. Both default to `False`.
+The model root must be a dict or list. The keyword options `freeze` and `validate_serializable` both default to
+`False`. Use `store.get()` when returning the installed snapshot for a no-op.
 
-- `freeze=True` installs read-only copies of string-keyed dicts and lists with scalar leaves, preserving shared
-  children. The original input remains writable. Use `store.get()` to retrieve the installed object for a no-op.
-- `validate_serializable=True` checks the initial model and each replacement. The root must be a dict or list.
-  Nested values can be plain dicts with string keys, lists, strings, booleans, integers, finite floats, or `None`.
-  A cycle or unsupported value raises `TypeError` before the store installs a replacement or notifies subscribers.
+| Options | What the store installs |
+| --- | --- |
+| Defaults | The supplied model object, with its original contents and identity. |
+| `freeze=True` | Read-only copies of dicts and lists throughout the model. Shared children stay shared, and cycles are preserved. The caller can still modify the original containers. |
+| `validate_serializable=True` | The supplied model itself after checking that its entire contents can be represented as JSON. |
+| Both flags | A validated, read-only snapshot. An invalid initial model or replacement raises `TypeError` before installation or notification. |
+
+Validation accepts plain dicts with string keys, lists, strings, booleans, integers, finite floats and `None`.
+It rejects cycles. With both flags enabled, validation checks the input before freezing it.
+
+Freezing alone accepts non-string keys such as integers and dates. It reuses immutable leaves, including
+`None`, the built-in scalar types (`bool`, `int`, `float`, `complex`, `str`, `bytes`), `range`,
+`decimal.Decimal`, and the standard `datetime` types (`date`, `datetime`, `time`, `timedelta`, `timezone`).
+These checks use the exact types. An ordinary tuple is reused when its elements stay unchanged and rebuilt when
+an element needs freezing. For example, a tuple holding a list gets a read-only copy of that list. A `frozenset`
+of supported immutable elements and an enum member with an immutable value keep their identity.
+The store treats date/time objects and enum members as leaves. Keep any custom `tzinfo` or extra enum attributes
+immutable when sharing them in a snapshot. An unsupported object, such as a mutable `set`, raises `TypeError`.
+
+`copy.copy(snapshot)` gives you an editable outer dict or list. Its nested containers still refer to the frozen
+snapshot. Use `copy.deepcopy(snapshot)` for editing nested containers. A pickle round trip also restores ordinary
+dicts and lists. Both operations preserve shared references and cycles within the copy.
+
+```python
+from copy import copy, deepcopy
+
+snapshot = store.get()  # {'stock': 5, 'balances': [5]} from the example above
+outer = copy(snapshot)
+assert outer['balances'] is snapshot['balances']
+editable = deepcopy(snapshot)
+editable['balances'].append(8)
+assert snapshot['balances'] == [5]
+```
 
 ### Sharing a store across generated machines
 

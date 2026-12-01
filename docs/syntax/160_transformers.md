@@ -27,13 +27,13 @@ time.
 
 -   `#{stepIndex} <= nextStep(#stepIndex)`
 -   `#{counter} <= add(#counter, increaseGlobalCounter($value))`
--   `#{email, password, input_error} <= sanitize(#email), sanitize(#password), validate(#email, #password)}`
+-   `#{email, password, input_error} <= sanitize(#email), sanitize(#password), validate(#email, #password)`
 
 ## Reducer Transformers
 
 Function that translate from `State`+`Action/Payload` to `State/Context` can be injected into `FSM`s at compile time.
 
--   `#{propertyA, propertyB} = reducerA(#propertyA, $payloadA, reducerB(#propertyB, $payloadB)`
+-   `#{propertyA, propertyB} <= reducerA(#propertyA, $payloadA), reducerB(#propertyB, $payloadB)`
 
 ## `Model Transformers`
 

@@ -97,13 +97,13 @@ describe.skipIf(!pythonCmd)('generated Python ModelStore and EffectScheduler', (
 		file = await generateAndSaveFiles({ input, automataName: 'Ledger', lang: ModuleNames.Python }, 'python_model_effects');
 	});
 
-	it('matches TypeScript snapshots and notifications', () => {
+	it('matches TypeScript snapshots and notifications with default and validated frozen stores', () => {
 		const output = execFileSync(pythonCmd!, ['-B', path.join(fixtures, 'pythonEffects.py'), file], {
 			input: JSON.stringify(batches),
 			encoding: 'utf8',
 			timeout: 10000,
 		});
-		expect(JSON.parse(output)).toEqual(expected);
+		expect(JSON.parse(output)).toEqual({ default: expected, frozen: expected });
 	});
 
 	it('enforces subscriber, matrix, validation and freezing contracts', () => {

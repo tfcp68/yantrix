@@ -50,7 +50,7 @@
 		"lint": "turbo run lint --concurrency=4 --log-order=grouped",
 		"lint:affected": "turbo run lint --filter=...[origin/main] --concurrency=4 --log-order=grouped",
 		"test": "node tools/test.mjs && pnpm run summary:test",
-		"test:affected": "turbo run test --filter=...[origin/main] --concurrency=4 --log-order=grouped",
+		"test:affected": "node tools/test-affected.mjs",
 		"summary:build": "node tools/build-summary.mjs",
 		"summary:test": "node tools/test-summary.mjs",
 		"updeps": "pnpx taze latest --interactive --recursive --write --install",

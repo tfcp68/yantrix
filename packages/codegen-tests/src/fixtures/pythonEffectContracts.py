@@ -1,10 +1,23 @@
 """Contracts for the store and scheduler exported by a generated Python module."""
+import copy
+from datetime import datetime
+from decimal import Decimal
+from enum import Enum, IntEnum
 import json
 from pathlib import Path
+import pickle
 import runpy
 import sys
 import unittest
 from unittest.mock import Mock
+
+
+class Status(str, Enum):
+    READY = 'ready'
+
+
+class Priority(IntEnum):
+    HIGH = 2
 
 
 class StoreContracts(unittest.TestCase):
@@ -87,6 +100,89 @@ class StoreContracts(unittest.TestCase):
         replacement = {'nested': [1]}
         store.commit(replacement)
         self.assertEqual(calls, [replacement])
+
+    def test_freezing_domain_values_and_validating_json_are_independent(self):
+        stamp = datetime(2026, 12, 1, 10, 30)
+        amount = Decimal('13.50')
+        shared = {'count': 1}
+        source = {7: stamp, 'amount': amount, 'status': Status.READY, 'priority': Priority.HIGH,
+                  'values': (shared,), 'alias': shared}
+        frozen = ModelStore(source, freeze=True).get()
+        self.assertIs(type(frozen[7]), datetime)
+        self.assertEqual(frozen[7], stamp)
+        self.assertIs(type(frozen['amount']), Decimal)
+        self.assertEqual(frozen['amount'], amount)
+        self.assertIs(frozen['status'], Status.READY)
+        self.assertIs(frozen['priority'], Priority.HIGH)
+        self.assertIs(type(frozen['values']), tuple)
+        self.assertIs(frozen['values'][0], frozen['alias'])
+        with self.assertRaises(TypeError):
+            frozen['values'][0]['count'] = 2
+        shared['count'] = 3
+        self.assertEqual(frozen['alias']['count'], 1)
+
+        # Each candidate has only one non-JSON feature, so a bad key cannot mask an invalid value.
+        for freeze in (False, True):
+            strict = ModelStore({'valid': True}, freeze=freeze, validate_serializable=True)
+            previous = strict.get()
+            for value in (stamp, amount, Status.READY, Priority.HIGH, (1,), {Status.READY: True}, {7: True}):
+                with self.subTest(freeze=freeze, value=value):
+                    candidate = ModelStore({'nested': [value]}, freeze=True).get()
+                    with self.assertRaises(TypeError):
+                        strict.commit(candidate)
+                    self.assertIs(strict.get(), previous)
+
+    def test_shallow_copy_deepcopy_and_pickle_of_frozen_dicts_and_lists(self):
+        children = []
+        root = {'children': children, 'alias': children}
+        root['self'] = root
+        children.extend([root, children])
+        frozen = ModelStore(root, freeze=True).get()
+        frozen_children = frozen['children']
+        self.assertIs(frozen['self'], frozen)
+        self.assertIs(frozen['alias'], frozen_children)
+        self.assertIs(frozen_children[0], frozen)
+        self.assertIs(frozen_children[1], frozen_children)
+        with self.assertRaises(TypeError):
+            ModelStore(frozen, validate_serializable=True)
+
+        shallow_dict = copy.copy(frozen)
+        shallow_list = copy.copy(frozen_children)
+        self.assertIs(type(shallow_dict), dict)
+        self.assertIs(type(shallow_list), list)
+        self.assertIs(shallow_dict['children'], frozen_children)
+        self.assertIs(shallow_list[0], frozen)
+        self.assertIs(shallow_list[1], frozen_children)
+        shallow_dict['new'] = True
+        shallow_list.append(1)
+        with self.assertRaises(TypeError):
+            shallow_dict['children'].append(1)
+        self.assertNotIn('new', frozen)
+        self.assertEqual(len(frozen_children), 2)
+
+        def pickle_round_trip(value):
+            return pickle.loads(pickle.dumps(value))
+
+        for clone in (copy.deepcopy, pickle_round_trip):
+            with self.subTest(operation=clone.__name__):
+                restored = clone(frozen)
+                items = restored['children']
+                self.assertIs(type(restored), dict)
+                self.assertIs(type(items), list)
+                self.assertIs(restored['alias'], items)
+                self.assertIs(restored['self'], restored)
+                self.assertIs(items[0], restored)
+                self.assertIs(items[1], items)
+                restored['new'] = True
+                items.append(1)
+
+                restored_list = clone(frozen_children)
+                self.assertIs(type(restored_list), list)
+                self.assertIs(restored_list[1], restored_list)
+                self.assertIs(restored_list[0]['children'], restored_list)
+                restored_list.append(1)
+                self.assertNotIn('new', frozen)
+                self.assertEqual(len(frozen_children), 2)
 
 
 class SchedulerContracts(unittest.TestCase):

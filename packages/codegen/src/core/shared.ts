@@ -1,13 +1,29 @@
 import { BasicActionDictionary, BasicEventDictionary, BasicStateDictionary, TEventBusOrder } from '@yantrix/automata';
 import {
+	ContextStatement,
 	getEffectStatements,
 	getEmitStatements,
 	getSubscribeStatements,
 	hasByPass,
+	hasReducer,
 } from '@yantrix/yantrix-parser';
 
 import { ByPassAction } from '../constants.js';
 import { TStateDiagramMatrixIncludeNotes } from '../types/common.js';
+
+/** Targets without a source in any of the state's reducer statements keep their incoming value. */
+export function getUnassignedContextKeys(statements: ContextStatement[]): string[] {
+	const assigned = new Set<string>();
+	const unmatched = new Set<string>();
+	for (const statement of statements) {
+		const boundCount = hasReducer(statement) ? statement.reducer.length : statement.items.length;
+		statement.items.forEach(({ identifier }, index) => {
+			if (index < boundCount) assigned.add(identifier);
+			else unmatched.add(identifier);
+		});
+	}
+	return [...unmatched].filter(key => !assigned.has(key));
+}
 
 export function resolveEventBusOrder(order: TEventBusOrder = 'fifo'): TEventBusOrder {
 	if (order !== 'fifo' && order !== 'lifo') {

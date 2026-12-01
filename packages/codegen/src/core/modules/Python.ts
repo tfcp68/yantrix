@@ -31,7 +31,7 @@ import { ByPassAction, MAX_BYPASS_STEPS } from '../../constants.js';
 import { ICodegen, TCodegenFiles, TConstants, TExpressionRecord, TGetCodeOptionsMap, TModuleParams, TStateDiagramMatrixIncludeNotes } from '../../types/common.js';
 import { eta, etaViewsPath } from '../eta.js';
 import { assertListenerFields } from '../eventFields.js';
-import { fillDictionaries, getStatesByPass, resolveEventBusOrder } from '../shared.js';
+import { fillDictionaries, getStatesByPass, getUnassignedContextKeys, resolveEventBusOrder } from '../shared.js';
 import { getActionToStateFromStateModel } from '../transitions.js';
 import { ModuleNames } from './index.js';
 import { TReducerBoundValueVM } from './JavaScript/JavaScriptCompiler/context/serializer.js';
@@ -295,6 +295,13 @@ function renderContextStatement(ctx: ContextStatement, expressions: TExpressionR
 	return lines;
 }
 
+function renderContextStatements(statements: ContextStatement[], expressions: TExpressionRecord): string[] {
+	return [
+		...statements.flatMap(ctx => renderContextStatement(ctx, expressions, '    ')),
+		...getUnassignedContextKeys(statements).map(key => `    _result['${key}'] = prev_context.get('${key}')`),
+	];
+}
+
 // ---------------------------------------------------------------------------
 // Helpers shared across data builders
 // ---------------------------------------------------------------------------
@@ -341,13 +348,7 @@ function buildReducerModelData(
 	return diagram.states.map((state) => {
 		const sv = stateDictionary.getStateValues({ keys: [state.id] })[0];
 		if (sv == null) throw new Error(`State not found: ${state.id}`);
-		const bodyLines: string[] = [];
-		if (state.notes) {
-			const ctxStatements = getContextStatements(state.notes);
-			for (const ctx of ctxStatements) {
-				bodyLines.push(...renderContextStatement(ctx, expressions, '    '));
-			}
-		}
+		const bodyLines = state.notes ? renderContextStatements(getContextStatements(state.notes), expressions) : [];
 		return { stateValue: sv, bodyLines };
 	});
 }
@@ -376,13 +377,7 @@ function buildDefaultContextLines(
 	if (startStateValue == null) return [];
 	const startKey = diagram.states.find(s => s.id === StartState);
 	if (!startKey?.notes) return [];
-	const ctxStatements = getContextStatements(startKey.notes);
-	if (ctxStatements.length === 0) return [];
-	const lines: string[] = [];
-	for (const ctx of ctxStatements) {
-		lines.push(...renderContextStatement(ctx, expressions, '    '));
-	}
-	return lines;
+	return renderContextStatements(getContextStatements(startKey.notes), expressions);
 }
 
 function renderDefineBody(

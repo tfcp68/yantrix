@@ -37,7 +37,7 @@ Meanwhile, **this** is still a _code_ but it can be interpreted to some extent b
 stateDiagram-v2
 direction LR
 [*]-->Init:CALL
-Init-->Loading: CALL
+Init-->Loading: [-]
 Loading-->Ready: SUCCESS (data)
 Loading-->Error: FAIL (error)
 note left of Init

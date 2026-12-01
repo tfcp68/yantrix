@@ -76,7 +76,7 @@ The properties extracted from `Data Objects`, which are destructured from them b
 declaring variables, which are members of a dereferenced Data Object.
 Key list is defined as the following:
 
-```
+```ebnf
 KEY_ITEM::=<TARGET_PROPERTY>[=<EXPRESSION>]
 KEY_LIST::=KEY_ITEM[,KEY_ITEM...]
 ```
@@ -96,13 +96,13 @@ directive, the property reference is set to `Null`, unless provided with a [defa
 `#{KEY_LIST}` is used to reference numerous properties of `Context`, mostly in [`Reducers`](110_reducers.html)
 and [`Event Emitters`](220_emit.html).
 
+This state keeps three context fields, copies their incoming values under new names, and publishes their sum as `eventCode`.
+
 ```
-''' declare a Context with three members
-#{a,b,c}
-''' Declare a Context with three more members, that copy value from previous ones
-#{oldA, oldB, oldC} <= #a,#b,#c
-''' fire an Event with a numeric property, derived from a function applied to those
-emit/someEvent (eventCode) <= #{encode(oldA, oldB, oldC)}
+#{a, b, c}
+#{oldA, oldB, oldC} <= #a, #b, #c
+#{code} <= add(#a = 0, #b = 0, #c = 0)
+emit/someEvent ($eventCode) <= #{code}
 ```
 
 ### Payload
@@ -114,13 +114,17 @@ directive, the property reference is set to `Null`, unless provided with a [defa
 `(KEY_LIST)` is used to reference numerous properties of `Payload` on the left side of `<=`
 of [`subscribe`](210_subscribe.html) directives
 
+The first reducer calls a function on a payload field. The second copies three payload fields into the context.
+
 ```
-''' Expression that invokes a Function upon a Payload property
-func($payloadValue)
-''' assign three Payload properties to respective Context properties
-#{a,b,c} <= $payloadA, $payloadB, $payloadC
-''' Translate an Event with its Meta to Action with Payload
-subscribe/someEvent SomeAction ( payloadValue ) <= ( eventMetaValue )
+#{count} <= len($items = [])
+#{a, b, c} <= $payloadA, $payloadB, $payloadC
+```
+
+A subscription can map incoming `Event Meta` into an outgoing `Action Payload`.
+
+```
+subscribe/someEvent SomeAction ($payloadValue) <= ($eventMetaValue)
 ```
 
 ## Default values
@@ -138,21 +142,28 @@ In the following example `value1` and `value2` will not be set to `1` if they al
 
 ```
 #{value1, value2} <= #value1 = 1, #value2 = 1
-''' same as
+```
+
+These declarations give the same defaults on the left side, first with explicit sources and then in shorthand.
+
+```
 #{value1 = 1, value2 = 1} <= #value1, #value2
-''' same as shortcut
-#{value1 = 1, value2 = 1 }
 ```
 
-a difference emerges is there's a `Function` in `Expression`:
+```
+#{value1 = 1, value2 = 1}
+```
+
+A default inside a function call applies to that argument. Here `lookup` can still return `Null` when the list does not contain the requested value.
 
 ```
-''' in this example, value2 can become Null after the computation
-''' if "funcValue" call returns Null, even though value2 has a default value
-#{value1, value2} <= #value1 = 1, funcValue(#value2 = 1)
+#{value2} <= lookup(#items = [], $value = 1)
+```
 
-''' however, if also assigned on the left side, it resolves to a default value
-#{value1, value2 = 1} <= #value1 = 1, funcValue(#value2 = 1)
+A default on the left also covers a `Null` result from the call.
+
+```
+#{value2 = 1} <= lookup(#items = [], $value = 1)
 ```
 
 When used on both sides of a `Reducer`, the `Source Object` execution takes precedence when assigning default values, i.e., the
@@ -168,9 +179,7 @@ Thus, if no `Payload` was given, or it doesn't have `b` key, `Context`.`a` conte
 All but **Object** types can be created in-place, as the default value of `Context` or `Payload` property or as
 a `Function` argument
 
--   `1` or `1.05` is the way to create a **Number**. Other numeric representations (e.g. hex, exponential, etc.) are
-    supported
-    as long as the target language supports them. Numbers are automatically typecasted to **Binary** if needed
+-   `1` or `1.05` is the way to create a **Number**. Use decimal integer or fractional literals with an optional leading minus sign. Numbers are automatically typecasted to **Binary** if needed
 -   `'foo'` creates a **String** primitive
 -   `[]` creates an empty List
 -   `%%foo` is a compile-time Constant, that is passed to a Codegen along with a diagram, primarily being used for behaviors that are dependent on environment and/or CI/CD operations.
@@ -192,7 +201,7 @@ The same is possible with `Context` too, and basically every `Expression` can be
 2. assigns `previousContext.oldB` value to `newContext.newB`, or uses `2` numeric primitive instead,
    if `previousContext.oldB` was not defined or set to `Null`
 
-More lifelike examples:
+For the string examples below, supply a custom `trim` function with `inject/trim`.
 
 -   `#{id, name}` : copies corresponding fields from previous `Context`
 -   `#{id, name} <= #id, trim(#name)` does the same, but applies `String.trim()` to source value
