@@ -11,6 +11,7 @@ import {
 	TAutomataQueue,
 	TAutomataReducer,
 	TAutomataStateContext,
+	TAutomataTransitionEntry,
 	TBaseClassConstructor,
 } from './types/index.js';
 
@@ -24,6 +25,7 @@ export function createAutomata<
 	PayloadType extends { [K in ActionType]: any } = Record<ActionType, any>,
 	EventMetaType extends { [K in EventType]: any } = Record<EventType, any>,
 >() {
+	type TEntry = TAutomataTransitionEntry<StateType, ContextType, ActionType>;
 	return <BaseType extends TBaseClassConstructor = TBaseClassConstructor>(Base: BaseType) =>
 		class AbstractGenericAutomata extends BasicValidatorContainer<StateType, ActionType, EventType>()(Base) {
 			public eventAdapter: IAutomataEventAdapter<
@@ -98,8 +100,8 @@ export function createAutomata<
 				newState: TAutomataStateContext<StateType, ContextType>;
 			} {
 				const actions = (this.#actionQueue ?? []).slice();
-				const transitions: TAutomataStateContext<StateType, ContextType>[] = [];
-				const newState = this.#reduceActions(actions, transitions);
+				const transitions: TEntry[] = [];
+				const newState = this.#reduceActions(this.getContext(), actions, transitions);
 				if (this.isEnabled()) {
 					this.setContext(newState);
 					this.clearActionQueue();
@@ -199,9 +201,13 @@ export function createAutomata<
 				}
 				if (!this.isEnabled()) return this.getContext();
 
-				const transitions: TAutomataStateContext<StateType, ContextType>[] = [];
-				const stateWithContext = this.#reduceActions(this.getActionQueue(), transitions);
-				const reducedValue = this.#reduceAction(actionWithPayload, stateWithContext, transitions);
+				const transitions: TEntry[] = [];
+				const reducedValue = this.#reduceActions(
+					this.getContext(),
+					this.getActionQueue(),
+					transitions,
+					actionWithPayload,
+				);
 				this.clearActionQueue();
 				this.setContext(reducedValue);
 				this.incrementCycle();
@@ -216,7 +222,7 @@ export function createAutomata<
 				};
 			}
 
-			#emitTransitions(transitions: TAutomataStateContext<StateType, ContextType>[]): void {
+			#emitTransitions(transitions: TEntry[]): void {
 				const adapter = this.eventAdapter;
 				if (!adapter) return;
 				const events = transitions.flatMap(state => adapter.handleTransition(state) ?? []);
@@ -247,8 +253,8 @@ export function createAutomata<
 				if (!isPositiveInteger(count))
 					throw new Error(`Invalid Action Count: ${count}`);
 				const actions = this.getActionQueue().slice(0, count);
-				const transitions: TAutomataStateContext<StateType, ContextType>[] = [];
-				const newState = this.#reduceActions(actions, transitions);
+				const transitions: TEntry[] = [];
+				const newState = this.#reduceActions(this.getContext(), actions, transitions);
 				if (this.isEnabled()) {
 					this.setActionQueue(this.getActionQueue().slice(count)).setContext(newState);
 					this.#emitTransitions(transitions);
@@ -264,39 +270,54 @@ export function createAutomata<
 			#reduceAction(
 				action: TAutomataActionPayload<ActionType, PayloadType>,
 				previous: TAutomataStateContext<StateType, ContextType>,
-				transitions?: TAutomataStateContext<StateType, ContextType>[],
+				transitions?: TEntry[],
 			): TAutomataStateContext<StateType, ContextType> {
 				if (!this.#rootReducer)
 					throw new Error('Root Reducer is not defined. Please init the Instance with a rootReducer.');
-				const result = this.#rootReducer({ ...action, ...previous });
+				const recordIntermediate = (entry: TEntry) => {
+					if (!this.validateState(entry.state))
+						throw new Error(`Invalid intermediate State: ${entry.state}`);
+					const { action: entryAction = action.action, cycle = this.currentCycle } = entry;
+					transitions?.push(entry.action !== undefined && entry.cycle !== undefined
+						? entry
+						: { ...entry, action: entryAction, cycle });
+				};
+				const firstEntry = transitions?.length ?? 0;
+				const result = this.#rootReducer({ ...action, ...previous }, recordIntermediate);
 				if (!result || !this.validateState(result.state))
 					throw new Error(`Invalid Reduced State: ${result}`);
 				const next = { state: result.state, context: result.context };
 				if (result.transitioned !== false) {
 					if (result.intermediateStates) {
-						for (const intermediate of result.intermediateStates) {
-							if (!this.validateState(intermediate.state))
-								throw new Error(`Invalid intermediate State: ${intermediate.state}`);
-							transitions?.push(intermediate);
-						}
+						for (const entry of result.intermediateStates) recordIntermediate(entry);
 					}
-					transitions?.push(next);
+					const { action: entryAction = action.action, cycle = this.currentCycle } = result;
+					transitions?.push({ ...next, action: entryAction, cycle });
+				} else if (transitions) {
+					transitions.length = firstEntry;
 				}
 				return next;
 			}
 
 			#reduceActions(
+				state: TAutomataStateContext<StateType, ContextType>,
 				actions: TAutomataQueue<ActionType, PayloadType>,
-				transitions?: TAutomataStateContext<StateType, ContextType>[],
+				transitions?: TEntry[],
+				dispatched?: TAutomataActionPayload<ActionType, PayloadType>,
 			): TAutomataStateContext<StateType, ContextType> {
 				if (!this.#rootReducer)
 					throw new Error('Root Reducer is not defined. Please init the Instance with a rootReducer.');
-				let state = this.getContext();
-				for (const action of actions) {
-					this.#validateActionPayload(action);
-					state = this.#reduceAction(action, state, transitions);
+				const previousAction = this.#lastAction;
+				try {
+					for (const action of actions) {
+						this.#validateActionPayload(action);
+						state = this.#reduceAction(action, state, transitions);
+					}
+					return dispatched ? this.#reduceAction(dispatched, state, transitions) : state;
+				} catch (error) {
+					this.#lastAction = previousAction;
+					throw error;
 				}
-				return state;
 			}
 
 			reduceQueueItem(queue = this.getActionQueue(), newState = this.getContext()): {
@@ -307,12 +328,11 @@ export function createAutomata<
 					throw new Error('Root Reducer is not defined. Please init the Instance with a rootReducer.');
 				const action = queue?.shift() ?? null;
 				if (!action) return { action, newState };
-				this.#validateActionPayload(action);
-				return { action, newState: this.#reduceAction(action, newState) };
+				return { action, newState: this.#reduceActions(newState, [action]) };
 			}
 
 			reduceQueue = (): TAutomataStateContext<StateType, ContextType> => {
-				return this.#reduceActions(this.getActionQueue());
+				return this.#reduceActions(this.getContext(), this.getActionQueue());
 			};
 
 			setContext: (context?: TAutomataStateContext<StateType, ContextType> | null) => this = (context = null) => {

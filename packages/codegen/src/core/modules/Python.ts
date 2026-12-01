@@ -27,7 +27,7 @@ import {
 	RawKeyItem,
 	StringLiteral,
 } from '@yantrix/yantrix-parser';
-import { ByPassAction } from '../../constants.js';
+import { ByPassAction, MAX_BYPASS_STEPS } from '../../constants.js';
 import { ICodegen, TConstants, TExpressionRecord, TGetCodeOptionsMap, TModuleParams, TStateDiagramMatrixIncludeNotes } from '../../types/common.js';
 import { eta, etaViewsPath } from '../eta.js';
 import { assertListenerFields } from '../eventFields.js';
@@ -526,6 +526,7 @@ export class PythonCodegen implements ICodegen<typeof ModuleNames.Python> {
 
 		return {
 			className,
+			maxBypassSteps: MAX_BYPASS_STEPS,
 			eventBusOrder: resolveEventBusOrder(eventBusOrder),
 			initialStateValue,
 			stateDictionary: this.stateDictionary,

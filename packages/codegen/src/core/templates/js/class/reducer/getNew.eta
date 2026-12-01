@@ -1,9 +1,12 @@
+const maxBypassSteps = <%~ it.maxBypassSteps %>;
+
 const getNew = (
   localAction<% if (it.hasTypes) { %>: number<% } %>,
   localState<% if (it.hasTypes) { %>: number<% } %>,
   localContext<% if (it.hasTypes) { %>: TAutomataContext<% } %>,
   localPayload<% if (it.hasTypes) { %>: TReducerPayload<% } %>,
-)<% if (it.hasTypes) { %>: TReducedState | undefined<% } %> => {
+  bypassSteps = 0,
+)<% if (it.hasTypes) { %>: TTransitionEntry | undefined<% } %> => {
   this.lastAction = localAction;
 
   const stateTransitions = transitions[localState];
@@ -21,6 +24,10 @@ const getNew = (
     newStateObject.state = resolvedPredicateValue;
   }
 
+  if (bypassSteps === maxBypassSteps) {
+    const name = Object.entries(statesDictionary).find(([, id]) => id === localState)?.[0] ?? localState;
+    throw new Error(`Bypass limit of ${maxBypassSteps} automatic transitions exceeded at state ${name}`);
+  }
   const newState = newStateObject.state;
   const newContextFunc = reducer[newState];
 
@@ -30,6 +37,8 @@ const getNew = (
 
   return {
     state: newState,
+    action: localAction,
+    cycle: this.currentCycle,
     context: newContextFunc(contextWithInitial, localPayload, this.getFunctionRegistry()<% if (it.hasTypes) { %> as FunctionDictionary<% } %>, this),
   };
 };

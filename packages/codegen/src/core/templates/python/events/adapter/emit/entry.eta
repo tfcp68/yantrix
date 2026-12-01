@@ -1,7 +1,5 @@
-    def _emit(transition, function_dictionary=function_dictionary.new_child({
-        '_currentStateName': lambda: '<%~ it.emitter.stateId %>',
-        '_currentStateId': lambda: states_dictionary['<%~ it.emitter.stateId %>'],
-    })):
+    def _emit(transition):
+        function_dictionary = _entry_functions(transition)
         prev_context = transition.get('context')
         return [
 <% for (const ev of it.emitter.events) { %>

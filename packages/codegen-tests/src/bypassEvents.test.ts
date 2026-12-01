@@ -2,14 +2,18 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ModuleNames } from '@yantrix/codegen';
+import { BasicActionDictionary } from '@yantrix/core';
 import { describe, expect, it, vi } from 'vitest';
 import { pythonCmd } from './fixtures/python';
 import { generateAndSave } from './fixtures/utils';
+
+const entryFunctions = '$stateName=_currentStateName(), $stateId=_currentStateId(), $actionName=_currentActionName(), $actionId=_currentActionId(), $cycle=_currentCycle()';
 
 const diagram = `stateDiagram-v2
 [*] --> Idle: Init
 Idle --> First: Go
 Done --> First: Go
+Done --> First: Again
 First --> Second: [-]
 state finish <<choice>>
 Second --> finish: [-]
@@ -23,23 +27,61 @@ end note
 note right of First
 +ByPass
 #{marker} <= $marker
-emit/enteredFirst ($marker, $stateName=_currentStateName(), $stateId=_currentStateId()) <= #{marker}
-emit/anotherFirst ($marker, $stateName=_currentStateName(), $stateId=_currentStateId()) <= #{marker}
+emit/enteredFirst ($marker, ${entryFunctions}) <= #{marker}
+emit/anotherFirst ($marker, ${entryFunctions}) <= #{marker}
 end note
 note right of Second
 +ByPass
 #{marker} <= add(#marker,10)
-emit/enteredSecond ($marker, $stateName=_currentStateName(), $stateId=_currentStateId()) <= #{marker}
+emit/enteredSecond ($marker, ${entryFunctions}) <= #{marker}
 end note
 note right of Done
 #{marker} <= add(#marker,10)
-emit/finished ($marker, $stateName=_currentStateName(), $stateId=_currentStateId()) <= #{marker}
+emit/finished ($marker, ${entryFunctions}) <= #{marker}
 end note`;
+
+const loop = `stateDiagram-v2
+[*] --> Idle: Init
+Idle --> Ready: Prepare
+Done --> Ready: Prepare
+Ready --> Walk: Run
+state check <<choice>>
+Walk --> check: [-]
+check --> Walk: isLess(#count,#stop)
+check --> Done: isEqual(#count,#finish)
+note right of Idle
++Init
+#{count} <= add(0,0)
+end note
+note right of Ready
+#{count} <= add(0,0)
+end note
+note right of Walk
++ByPass
+#{count,stop,finish} <= inc(#count), coalesce($stop,#stop), coalesce($finish,#finish)
+emit/visit ($count) <= #{count}
+end note`;
+
+// Pure targets keep [-] out of the public dispatch dictionary. Resolve expected numeric IDs independently.
+const actions = new BasicActionDictionary();
+actions.addActions({ keys: ['Go', 'Again', '[-]'] });
+const actionIds = actions.getDictionary();
 
 const fixtures = fileURLToPath(new URL('./fixtures/', import.meta.url));
 
-type TEventValue = { event: number; meta: { marker: number; stateName: string; stateId: number } };
-type TEntry = [event: string, marker: number, stateName: string, stateFromId: string];
+type TEventValue = {
+	event: number;
+	meta: { marker: number; stateName: string; stateId: number; actionName: string; actionId: number; cycle: number };
+};
+type TEntry = [
+	event: string,
+	marker: number,
+	stateName: string,
+	stateFromId: string,
+	actionName: string,
+	actionId: number,
+	cycle: number,
+];
 type TSnapshot = { state: string; marker: number };
 type TBatch = { entries: TEntry[]; visible: TSnapshot };
 
@@ -61,20 +103,23 @@ async function runJavaScript(file: string) {
 		meta.marker,
 		meta.stateName,
 		stateNames.get(meta.stateId)!,
+		meta.actionName,
+		meta.actionId,
+		meta.cycle,
 	];
 	const batches: TBatch[] = [];
 	const deliveries: TEntry[] = [];
 	const unsubscribe = machine.onEmittedEvents((events: TEventValue[]) => {
 		batches.push({ entries: events.map(entry), visible: snapshot() });
 	});
-	const go = (marker: number) => machine.dispatch({ action: mod.actionsDictionary.Go, payload: { marker } });
+	const go = (marker: number, action = 'Go') => machine.dispatch({ action: mod.actionsDictionary[action], payload: { marker } });
 	try {
 		for (const id of eventNames.keys()) bus.subscribe(id, (event: TEventValue) => deliveries.push(entry(event)));
 		go(4);
 		await bus.whenIdle?.();
 		machine.pause();
 		go(6);
-		go(8);
+		go(8, 'Again');
 		await bus.whenIdle?.();
 		const paused = { ...snapshot(), batches: batches.length, deliveries: deliveries.length };
 		machine.resume();
@@ -88,13 +133,69 @@ async function runJavaScript(file: string) {
 	}
 }
 
-function entries(marker: number): TEntry[] {
+function entries(marker: number, cycle: number, action = 'Go'): TEntry[] {
 	return [
-		['enteredFirst', marker, 'First', 'First'],
-		['anotherFirst', marker, 'First', 'First'],
-		['enteredSecond', marker + 10, 'Second', 'Second'],
-		['finished', marker + 20, 'Done', 'Done'],
+		['enteredFirst', marker, 'First', 'First', action, actionIds[action]!, cycle],
+		['anotherFirst', marker, 'First', 'First', action, actionIds[action]!, cycle],
+		['enteredSecond', marker + 10, 'Second', 'Second', '[-]', actionIds['[-]']!, cycle],
+		['finished', marker + 20, 'Done', 'Done', '[-]', actionIds['[-]']!, cycle],
 	];
+}
+
+// Keep Prepare queued for the first Run. A failed Run must leave Prepare available for the retry.
+const loopCommands = [
+	'pause',
+	{ name: 'Prepare' },
+	'disable',
+	'resume',
+	'enable',
+	{ name: 'Run', stop: 514, finish: 514 }, // A finite overrun keeps a missing guard from hanging Vitest.
+	{ name: 'Run', stop: 512, finish: 512 }, // Hop 512 exits the loop.
+	{ name: 'Prepare' },
+	{ name: 'Run', stop: 513, finish: 0 }, // No choice matches after hop 512.
+] as const;
+
+async function runLoop(file: string) {
+	const mod = await import(file);
+	const machine = mod.Loop ? new mod.Loop() : mod.createLoop();
+	const stateNames = new Map(Object.entries(mod.statesDictionary).map(([name, id]) => [id, name]));
+	const batches: number[][] = [];
+	const unsubscribe = machine.onEmittedEvents((events: { meta: { count: number } }[]) => {
+		batches.push(events.map(event => event.meta.count));
+	});
+	const results = [];
+	try {
+		for (const command of loopCommands) {
+			if (typeof command === 'string') {
+				machine[command]();
+				continue;
+			}
+			const { name, ...payload } = command;
+			const action = { action: mod.actionsDictionary[name], payload };
+			if (name === 'Prepare') {
+				machine.dispatch(action);
+				continue;
+			}
+			let error = null;
+			try {
+				machine.dispatch(action);
+			} catch (cause) {
+				error = String(cause);
+			}
+			const { state, context } = machine.getContext();
+			results.push({
+				error,
+				state: stateNames.get(state),
+				count: context.count,
+				action: machine.lastAction,
+				cycle: machine.currentCycle,
+				batches: batches.splice(0),
+			});
+		}
+		return results;
+	} finally {
+		unsubscribe();
+	}
 }
 
 describe.each([
@@ -115,9 +216,9 @@ describe.each([
 			}))
 			: await runJavaScript(file);
 		const batches = [
-			{ entries: entries(4), visible: { state: 'Done', marker: 24 } },
-			{ entries: [...entries(6), ...entries(8)], visible: { state: 'Done', marker: 28 } },
-			{ entries: entries(10).slice(0, 3), visible: { state: 'Second', marker: 20 } },
+			{ entries: entries(4, 1), visible: { state: 'Done', marker: 24 } },
+			{ entries: [...entries(6, 2), ...entries(8, 2, 'Again')], visible: { state: 'Done', marker: 28 } },
+			{ entries: entries(10, 2).slice(0, 3), visible: { state: 'Second', marker: 20 } },
 		];
 		expect(observed).toEqual({
 			ranBootEmitter: false,
@@ -125,5 +226,25 @@ describe.each([
 			batches,
 			deliveries: batches.flatMap(batch => order === 'fifo' ? batch.entries : [...batch.entries].reverse()),
 		});
+	});
+
+	it.skipIf(lang === ModuleNames.Python && !pythonCmd)('bounds automatic steps per action and keeps a failed replay atomic', async () => {
+		const name = `bypass_limit_${lang.replaceAll('-', '_')}`;
+		await generateAndSave({ input: loop, automataName: 'Loop', lang }, name);
+		const file = path.join(fixtures, 'generated', `${name}_generated.${extension}`);
+		const runs = lang === ModuleNames.Python
+			? JSON.parse(execFileSync(pythonCmd!, ['-B', path.join(fixtures, 'bypassEvents.py'), file, 'loop'], {
+				input: JSON.stringify(loopCommands),
+				encoding: 'utf8',
+				timeout: 10000,
+			}))
+			: await runLoop(file);
+		const visits = Array.from({ length: 513 }, (_, i) => i + 1);
+		expect(runs).toEqual([
+			{ error: expect.stringContaining('Walk'), state: 'Idle', count: 0, action: null, cycle: 1, batches: [] },
+			{ error: null, state: 'Done', count: 512, action: actionIds['[-]'], cycle: 2, batches: [visits.slice(0, 512)] },
+			{ error: null, state: 'Walk', count: 513, action: actionIds['[-]'], cycle: 4, batches: [visits] },
+		]);
+		expect(runs[0].error).toContain('512');
 	});
 });

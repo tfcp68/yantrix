@@ -19,11 +19,18 @@ type TFunctionRegistry = {
   has(name: string): boolean;
 };
 
+type TTransitionEntry = {
+  state: TStateId;
+  context: TAutomataContext;
+  action?: TActionId | null;
+  cycle?: number;
+};
+
 type TEventAdapter = {
-  addEventEmitter(stateId: number, fn: (ctx: { state: number; context: TAutomataContext }) => unknown): void;
+  addEventEmitter(stateId: number, fn: (ctx: TTransitionEntry) => unknown): void;
   addEventListener(eventId: number, fn: (ev: { event: number; meta: TAutomataPayload }) => unknown): void;
   handleEvent(ev: { event: number; meta: TAutomataPayload }): Array<{ action: number; payload: TAutomataPayload }>;
-  handleTransition(ctx: { state: number; context: TAutomataContext }): unknown[];
+  handleTransition(ctx: TTransitionEntry): unknown[];
 };
 
 type TEventBus = {

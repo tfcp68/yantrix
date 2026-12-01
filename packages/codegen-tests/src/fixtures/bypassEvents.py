@@ -21,10 +21,11 @@ def run(module):
 
     def entry(event):
         meta = event['meta']
-        return [event_names[event['event']], meta['marker'], meta['stateName'], state_names.get(meta['stateId'])]
+        return [event_names[event['event']], meta['marker'], meta['stateName'], state_names.get(meta['stateId']),
+                meta['actionName'], meta['actionId'], meta['cycle']]
 
-    def go(marker):
-        machine['dispatch']({'action': module['actions_dictionary']['Go'], 'payload': {'marker': marker}})
+    def go(marker, action='Go'):
+        machine['dispatch']({'action': module['actions_dictionary'][action], 'payload': {'marker': marker}})
 
     unsubscribe = machine['on_emitted_events'](
         lambda events: batches.append({'entries': list(map(entry, events)), 'visible': snapshot()}))
@@ -34,7 +35,7 @@ def run(module):
         go(4)
         machine['pause']()
         go(6)
-        go(8)
+        go(8, 'Again')
         paused = {**snapshot(), 'batches': len(batches), 'deliveries': len(deliveries)}
         machine['resume']()
         go(10)
@@ -44,5 +45,39 @@ def run(module):
         cleanup()
 
 
+def run_loop(module, commands):
+    machine = module['create_loop']()
+    states = {value: name for name, value in module['states_dictionary'].items()}
+    batches = []
+    results = []
+    unsubscribe = machine['on_emitted_events'](lambda events: batches.append([event['meta']['count'] for event in events]))
+    try:
+        for command in commands:
+            if isinstance(command, str):
+                machine[command]()
+                continue
+            name = command['name']
+            payload = {key: value for key, value in command.items() if key != 'name'}
+            action = {'action': module['actions_dictionary'][name], 'payload': payload}
+            if name == 'Prepare':
+                machine['dispatch'](action)
+                continue
+            error = None
+            try:
+                machine['dispatch'](action)
+            except Exception as cause:
+                error = str(cause)
+            snapshot = machine['get_context']()
+            results.append({
+                'error': error, 'state': states[snapshot['state']], 'count': snapshot['context']['count'],
+                'action': machine['last_action'](), 'cycle': machine['current_cycle'](), 'batches': list(batches),
+            })
+            batches.clear()
+        return results
+    finally:
+        unsubscribe()
+
+
 if __name__ == '__main__':
-    print(json.dumps(run(runpy.run_path(sys.argv[1]))))
+    module = runpy.run_path(sys.argv[1])
+    print(json.dumps(run_loop(module, json.load(sys.stdin)) if sys.argv[2:] == ['loop'] else run(module)))

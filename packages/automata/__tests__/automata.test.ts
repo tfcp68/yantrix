@@ -534,8 +534,32 @@ describe(`automata`, () => {
 
 			sampleInstance.enable().resume();
 			expect(reducer).toHaveBeenCalledTimes(1);
-			expect(reducer).toHaveBeenCalledWith({ ...sampleAction, ...state });
+			expect(reducer).toHaveBeenCalledWith({ ...sampleAction, ...state }, expect.any(Function));
 			expect(sampleInstance.getContext()).toEqual(reducer.mock.results[0]?.value);
+		});
+
+		it('keeps the queued batch and last action when a streamed entry fails validation', () => {
+			const adapter = new EventAdapterTest();
+			const emit = vitest.spyOn(adapter, 'handleTransition');
+			const secondAction = { action: 99, payload: null };
+			const cycle = sampleInstance.currentCycle;
+			sampleInstance.lastAction = 42;
+			sampleInstance.setEventAdapter(adapter).init({
+				...state,
+				rootReducer: ({ action }, recordIntermediate) => {
+					sampleInstance.lastAction = action;
+					recordIntermediate?.({ state: action === 99 ? -1 : 100, context: null, action, cycle });
+					return { state: 200, context: null };
+				},
+			});
+			sampleInstance.pause().dispatch(sampleAction);
+			sampleInstance.dispatch(secondAction);
+			expect(() => sampleInstance.resume()).toThrow('Invalid intermediate State: -1');
+			expect(sampleInstance.lastAction).toBe(42);
+			expect(sampleInstance.currentCycle).toBe(cycle);
+			expect(sampleInstance.getContext()).toEqual(state);
+			expect(sampleInstance.getActionQueue()).toEqual([sampleAction, secondAction]);
+			expect(emit).not.toHaveBeenCalled();
 		});
 
 		it('rejects an invalid intermediate State before installing or publishing any entry', () => {
@@ -544,7 +568,11 @@ describe(`automata`, () => {
 			sampleInstance.setEventAdapter(adapter);
 			sampleInstance.init({
 				...state,
-				rootReducer: () => ({ state: 200, context: null, intermediateStates: [state, { state: -1, context: null }] }),
+				rootReducer: () => ({
+					state: 200,
+					context: null,
+					intermediateStates: [state, { state: -1, context: null }],
+				}),
 			});
 			sampleInstance.pause().dispatch(sampleAction);
 			expect(() => sampleInstance.resume()).toThrow('Invalid intermediate State: -1');

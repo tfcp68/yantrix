@@ -52,7 +52,15 @@ flowchart LR
 Each entered `State`, including a [`+ByPass` `State`](100_data_objects.md#bypass), contributes its declared `Events`
 in declaration order using its own updated `Context`. The `FSM` installs the final `State` before publishing the batch.
 
-In `Event Meta` built by `emit/`, `_currentStateName()` and `_currentStateId()` identify the `State` that emitted the
-`Event`. In `A -> B -> C`, an emitter on B reads B, even though subscribers see C as the installed `State`.
+For example, suppose the first dispatch on a new machine follows `A --Go--> B --[-]--> C`. The emitters read these
+values while subscribers see C already installed.
+
+| Emitting state | `_currentStateName()` | `_currentActionName()` | `_currentCycle()` |
+| --- | --- | --- | --- |
+| B | `B` | `Go` | 1 |
+| C | `C` | `[-]` | 1 |
+
+`_currentStateId()` and `_currentActionId()` return the corresponding numeric IDs. During queue replay, each emitter
+also uses the state, action and cycle captured for its own entry.
 
 See [Events](200_events.md) and [Event Model](../concepts/300_event_model.md).

@@ -181,6 +181,8 @@ it.each([
 	expect(own.handleTransition(entry)[0].meta).toEqual({ name: 'Done', id: Done, action: null, cycle: 1 });
 	expect(detached.handleEvent(incoming)[0].payload).toEqual({ name: null, id: null, action: null, cycle: null });
 	expect(detached.handleTransition(entry)[0].meta).toEqual({ name: 'Done', id: Done, action: null, cycle: null });
+	expect(detached.handleTransition({ ...entry, action: mod.actionsDictionary.Go, cycle: 1 })[0].meta)
+		.toEqual({ name: 'Done', id: Done, action: 'Go', cycle: 1 });
 
 	const attached = factory(machine);
 	machine.dispatch({ action: mod.actionsDictionary.Go, payload: {} });
@@ -191,7 +193,7 @@ it.each([
 		const consumer = path.join(path.dirname(file), 'consumer.ts');
 		fs.writeFileSync(consumer, `
 import { createReaderEventAdapter } from './Reader.js';
-createReaderEventAdapter();
+createReaderEventAdapter().handleTransition({ state: 1, context: {}, action: 2, cycle: 1 });
 createReaderEventAdapter(null);
 createReaderEventAdapter({ state: 1, lastAction: null, currentCycle: 1 });
 `);

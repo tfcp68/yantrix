@@ -7,7 +7,7 @@ import {
 	getInjectStatements,
 	InjectStatement,
 } from '@yantrix/yantrix-parser';
-import { ByPassAction, DEFAULT_USER_FUNCTIONS_NAMESPACE } from '../../../constants';
+import { ByPassAction, DEFAULT_USER_FUNCTIONS_NAMESPACE, MAX_BYPASS_STEPS } from '../../../constants';
 import {
 	ICodegen,
 	TConstants,
@@ -70,9 +70,13 @@ export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript
 		this.defines = diagram.states.flatMap(state => state.notes ? getDefineStatements(state.notes) : []);
 		this.injects = diagram.states.flatMap(state => state.notes ? getInjectStatements(state.notes) : []);
 
+		fillDictionaries(diagram, this.stateDictionary, this.actionDictionary, this.eventDictionary);
 		const expressionOptions = { constants, hasTypes };
 		this.expressions = JavaScriptCompiler.expressions.functions.setupExpressions(expressionOptions);
-		this.emitterExpressions = JavaScriptCompiler.expressions.functions.setupExpressions({ ...expressionOptions, stateRef: '_entryState' });
+		this.emitterExpressions = JavaScriptCompiler.expressions.functions.setupExpressions({
+			...expressionOptions,
+			emitter: { bypassActionId: this.actionDictionary.getDictionary()[ByPassAction] },
+		});
 
 		const buildDependencyGraphResult = JavaScriptCompiler.imports.functions.buildDependencyGraph({
 			dependencyGraph: new Map(),
@@ -94,7 +98,6 @@ export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript
 			this.injectedPath = injectedFunctions.path;
 		}
 
-		fillDictionaries(diagram, this.stateDictionary, this.actionDictionary, this.eventDictionary);
 		this.effectDeclarations = JavaScriptCompiler.effects.functions.getEffectDeclarations(diagram);
 		if (this.effectDeclarations.length > 0) this.imports['@yantrix/core']!.push('AutomataSlice');
 
@@ -197,6 +200,7 @@ export class JavaScriptCodegen implements ICodegen<typeof ModuleNames.JavaScript
 			initialContext,
 			startStateKey: StartState,
 			byPassAction: ByPassAction,
+			maxBypassSteps: MAX_BYPASS_STEPS,
 			byPassActionValue: this.actionDictionary.getActionValues({ keys: [ByPassAction] })[0] ?? 0,
 			context: {
 				reducer,

@@ -147,8 +147,8 @@ stateDiagram-v2
 
 Here, whenever a **START** Action is dispatched into a `FSM`, `Payload` _must_ contain a `counter` property, which
 always brings the FSM to **INIT** `State` and sets `Context` property with the same name. **INIT** `State` itself is
-in `ByPass` (see [below](#bypass)), so `FSM` will transition through it synchronously. That means, it is never in
-that `State`, so receiving a **START** `Action` will trigger the next transition with that `Action` attached.
+marked [`+ByPass`](#bypass). After **INIT** copies `counter` into its `Context`, the `FSM` takes the automatic
+`[-]` transition to **WORKING** with that updated `Context` and an empty `Payload`.
 
 ## Forks
 
@@ -213,6 +213,13 @@ updated `Context`. C then does the same with its own `Context`. The `FSM` instal
 with B's `Events` followed by C's. The `Event Bus` delivers them in its configured FIFO or LIFO order.
 
 B receives the incoming `Action Payload`. The automatic transition to C receives an empty `Action Payload`.
+
+A guarded loop can enter the same bypass `State` several times. Each visit contributes its own `Events`. If no guard
+matches and the `Fork` has no default, the chain ends in the current `State` and that visit contributes its `Events` once.
+
+Each dispatched or replayed `Action` can take up to 512 automatic `[-]` transitions. If a 513th transition is required,
+the `FSM` raises an error naming the bypass `State` where the limit was exceeded. The previously installed `State` and
+`Context` stay in place, the batch publishes no `Events`, and any queued `Actions` remain available for replay.
 
 A `+ByPass` `State` can have any number of incoming transitions and one outgoing transition labeled `[-]`.
 

@@ -11,12 +11,14 @@ function getDefaultPropertyContext(path: string, identifier: string, expression?
 	return rendered.trim();
 }
 
-function getFunctionFromDictionary(name: string, hasTypes?: boolean, stateRef?: string) {
+export type TEmitterExpressionContext = { bypassActionId: number | undefined };
+
+function getFunctionFromDictionary(name: string, hasTypes?: boolean, emitter?: TEmitterExpressionContext) {
 	if (ReservedInternalFunctionNames.includes(name)) {
 		const expr = eta.render('js/shared/expressions/internalExpression', {
 			functionName: name,
 			automataRef: '_automata',
-			stateRef,
+			emitter,
 			actionsDictionaryRef: 'actionsDictionary',
 			statesDictionaryRef: 'statesDictionary',
 		});

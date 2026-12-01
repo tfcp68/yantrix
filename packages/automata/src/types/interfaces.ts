@@ -28,6 +28,7 @@ import {
 	TAutomataQueue,
 	TAutomataReducer,
 	TAutomataStateContext,
+	TAutomataTransitionEntry,
 	TContextTransformer,
 	TCycleIteratorInfo,
 	TDataBoundEventDictionary,
@@ -264,7 +265,7 @@ export interface IAutomataEventAdapter<
 	 */
 	addEventEmitter: <T extends StateType>(
 		on: T,
-		emitter: TAutomataEventEmitter<EventType, T, EventMetaType, ContextType>,
+		emitter: TAutomataEventEmitter<EventType, T, EventMetaType, ContextType, ActionType>,
 	) => null | TSubscriptionCancelFunction;
 
 	/**
@@ -282,8 +283,8 @@ export interface IAutomataEventAdapter<
 	 * @returns An array of the results of the event emitters.
 	 */
 	handleTransition: <T extends StateType>(
-		newState: TAutomataStateContext<T, ContextType>,
-	) => Array<ReturnType<TAutomataEventEmitter<EventType, T, EventMetaType, ContextType>>>;
+		newState: TAutomataTransitionEntry<T, ContextType, ActionType>,
+	) => Array<ReturnType<TAutomataEventEmitter<EventType, T, EventMetaType, ContextType, ActionType>>>;
 
 	/**
 	 * Removes all event listeners for the specified event type.
