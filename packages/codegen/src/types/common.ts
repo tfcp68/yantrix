@@ -51,6 +51,11 @@ export interface IGenerateOptions {
 	beautify?: boolean;
 }
 
+/** File generation options for the pure JS/TS targets. Their default layout uses a sibling runtime. */
+export interface IGenerateFilesOptions extends IGenerateOptions {
+	layout?: 'split' | 'standalone';
+}
+
 export interface ITypedObjectProps {
 	typeName: string;
 	typeGuardName: string;
@@ -75,8 +80,8 @@ export type TGetCodeOptionsMap = {
 	[ModuleNames.Python]: IGetCodePythonOptions;
 	[ModuleNames.TypeScript]: IGetCodeTSOptions;
 	[ModuleNames.Java]: IGetCodeJavaOptions;
-	[ModuleNames.PureJavaScript]: IGetCodeJSOptions;
-	[ModuleNames.PureTypeScript]: IGetCodeTSOptions;
+	[ModuleNames.PureJavaScript]: IGetCodeJSOptions & Pick<IGenerateFilesOptions, 'layout'>;
+	[ModuleNames.PureTypeScript]: IGetCodeTSOptions & Pick<IGenerateFilesOptions, 'layout'>;
 };
 
 /**
@@ -99,7 +104,7 @@ export interface ICodegen<T extends TOutLang> {
 	getCode: (options: TGetCodeOptionsMap[T]) => string;
 	/**
 	 * Optional multi-file output. When defined, returns all files for the dialect including the main entry.
-	 * Keys are relative filenames (e.g. 'runtime.js', 'MyAutomata.js').
+	 * Keys are relative filenames (e.g. 'MyAutomata.js', 'MyAutomata.runtime.js').
 	 */
 	getFiles?: (options: TGetCodeOptionsMap[T]) => TCodegenFiles;
 }

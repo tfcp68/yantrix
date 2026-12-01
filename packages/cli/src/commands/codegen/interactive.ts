@@ -1,13 +1,14 @@
 // import { exec } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import * as p from '@clack/prompts';
-import { generateAutomataFromStateDiagram, ModuleNames } from '@yantrix/codegen';
+import { ModuleNames } from '@yantrix/codegen';
 import { createStateDiagram, parseStateDiagram } from '@yantrix/mermaid-parser';
 import c from 'ansis';
 import { TLanguage } from '../../types/common';
 import { EVENT_BUS_ORDERS, EXIT_ERROR_CODE, EXIT_SUCCESS_CODE, getLanguageLabel, LANGUAGES } from '../../utils/constants';
 import { isGitClean, isJSON } from '../../utils/utils';
+import { generateOutputFiles, writeOutputFiles } from './output';
 
 export async function interactive() {
 	const results = await p.group({
@@ -268,14 +269,14 @@ export async function interactive() {
 
 	spinner.message('Generating Automata...');
 
-	const automata = await generateAutomataFromStateDiagram(matrix, {
+	const files = await generateOutputFiles(matrix, {
 		outLang: results.language as TLanguage,
 		className: results.className,
 		constants: results.constants,
 		functionFilePath: results.functionFile ?? undefined,
 		eventBusOrder: results.eventBusOrder,
 		beautify: results.beautify === true,
-	}).catch((err) => {
+	}, results.outfile).catch((err) => {
 		const msg1 = 'An error occurred while generating Automata';
 		const msg2 = err instanceof Error ? `\n${err.message}` : '';
 		spinner.stop(c.red(`${msg1}${msg2}`));
@@ -285,9 +286,8 @@ export async function interactive() {
 	spinner.message(`Writing Automata to file ${results.outfile}...`);
 
 	try {
-		if (!existsSync(dirname(results.outfile))) mkdirSync(dirname(results.outfile), { recursive: true });
-		writeFileSync(results.outfile, automata, { encoding: 'utf-8' });
-		spinner.stop(`Generated Automata saved to ${results.outfile}`);
+		writeOutputFiles(files);
+		spinner.stop(`Generated Automata saved to ${Object.keys(files).join(', ')}`);
 	} catch (err) {
 		const msg1 = 'An error occurred while writing Automata to file';
 		const msg2 = err instanceof Error ? `\n${err.message}` : '';

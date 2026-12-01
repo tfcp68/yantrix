@@ -1,0 +1,27 @@
+export type TAutomataContext = Record<string, unknown>;
+export type TAutomataPayload = Record<string, unknown> | null;
+
+type TRegisteredFunction = (...args: any[]) => unknown;
+type TFunctionRegistry = {
+  register(name: string, fn: TRegisteredFunction): void;
+  register(functions: Record<string, TRegisteredFunction>): void;
+  get(name: string): TRegisteredFunction | undefined;
+  call(name: string, ...args: unknown[]): unknown;
+  has(name: string): boolean;
+};
+
+type TAction = { action: number; payload: TAutomataPayload };
+type TEvent = { event: number; meta: TAutomataPayload };
+type TTransitionEntry = {
+  state: number;
+  context: TAutomataContext;
+  action?: number | null;
+  cycle?: number;
+};
+
+type TEventAdapter = {
+  addEventEmitter(stateId: number, fn: (entry: TTransitionEntry) => TEvent | null | void): void;
+  addEventListener(eventId: number, fn: (event: TEvent) => TAction | null | void): void;
+  handleEvent(event: TEvent): TAction[];
+  handleTransition(entry: TTransitionEntry): TEvent[];
+};

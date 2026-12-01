@@ -13,7 +13,7 @@ import { getEffectStatements, YantrixParser } from '@yantrix/yantrix-parser';
 import { CodegenCreator } from './core/Codegen.js';
 import { ModuleNames } from './core/modules/index.js';
 import { formatByDialect, formatByFilename } from './postprocess.js';
-import { IGenerateOptions, TCodegenFiles, TOutLang, TStateIncludingNotes } from './types/common.js';
+import { IGenerateFilesOptions, IGenerateOptions, TCodegenFiles, TOutLang, TStateIncludingNotes } from './types/common.js';
 
 export * from './core/modules/index.js';
 export * from './core/storageBindings.js';
@@ -88,7 +88,7 @@ export async function generateAutomataFromStateDiagram(
  */
 export async function generateAutomataFiles(
 	diagram: TStateDiagramMatrix,
-	options: IGenerateOptions,
+	options: IGenerateFilesOptions,
 ): Promise<TCodegenFiles> {
 	const { states, transitions, actionChains } = diagram;
 	const parserInstance = new YantrixParser();
@@ -122,8 +122,8 @@ export async function generateAutomataFiles(
 	});
 
 	let rawFiles: TCodegenFiles;
-	if ('getFiles' in codegen && typeof (codegen as any).getFiles === 'function') {
-		rawFiles = (codegen as any).getFiles(options) as TCodegenFiles;
+	if ('getFiles' in codegen) {
+		rawFiles = codegen.getFiles(options);
 	} else {
 		const lang = options.outLang ?? ModuleNames.TypeScript;
 		const extMap: Record<string, string> = {

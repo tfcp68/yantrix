@@ -29,7 +29,7 @@ A check marks an implemented capability. A dash means the target does not provid
 | Slices connected to a shared application event bus and effect batch | ✓ | ✓ | — | — | — | — |
 | Diagram `effect/` declarations, generated Effect Matrix and Slice factories | ✓ | ✓ | — | — | — | — |
 
-The class dialects import `@yantrix/core`. PureJS and PureTS inline the built-ins they need. The multi-file API emits a separate `runtime.js` for the generated machine and, for PureTS, its `.d.ts`. Python's generated FSM uses the standard library and provides an event adapter on machines with event declarations. [Pure API](160_pureAPI.html) · [Python API](170_pythonAPI.html)
+The class dialects import `@yantrix/core`. PureJS and PureTS include the built-ins they need. The default multi-file layout pairs `<ClassName>.js` with `<ClassName>.runtime.js`, so machines with distinct filenames can share an output directory. PureTS also emits TypeScript declarations. Python's generated FSM uses the standard library and provides an event adapter on machines with event declarations. [Pure API](160_pureAPI.html) · [Python API](170_pythonAPI.html)
 
 Python has its own built-in function registry. Functions available in the four JS/TS dialects, including `first`, `last`, `isZero`, `weightedRandom` and `merge`, are still pending in Python. [Built-in function parity #76](https://github.com/tfcp68/yantrix/issues/76)
 

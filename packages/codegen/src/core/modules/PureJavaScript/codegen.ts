@@ -119,7 +119,7 @@ export class PureJavaScriptCodegen extends JavaScriptCodegen implements ICodegen
 			builtins = filterBuiltinsJS(rawBuiltins, expandWithDeps(usedBuiltins));
 		}
 
-		return { ...base, builtins };
+		return { ...base, builtins, runtimeFilename: `${className}.runtime.js` };
 	}
 
 	public override getCode(options: TGetCodeOptionsMap[typeof ModuleNames.PureJavaScript]): string {
@@ -130,6 +130,8 @@ export class PureJavaScriptCodegen extends JavaScriptCodegen implements ICodegen
 	}
 
 	public getFiles(options: TGetCodeOptionsMap[typeof ModuleNames.PureJavaScript]): TCodegenFiles {
+		if (options.layout === 'standalone') return { [`${options.className}.js`]: this.getCode(options) };
+
 		const it = this.buildTemplateModel(options.className, options.eventBusOrder);
 
 		const runtimeContent = eta.render('pure-js/runtime/standalone.eta', it);
@@ -139,7 +141,7 @@ export class PureJavaScriptCodegen extends JavaScriptCodegen implements ICodegen
 		if (automataContent == null) throw new Error('Eta render returned null/undefined for pure-js/automata');
 
 		return {
-			'runtime.js': runtimeContent,
+			[it.runtimeFilename]: runtimeContent,
 			[`${options.className}.js`]: automataContent,
 		};
 	}

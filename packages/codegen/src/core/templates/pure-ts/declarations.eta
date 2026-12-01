@@ -1,54 +1,37 @@
-export type TStateId = number;
-export type TActionId = number;
-export type TAutomataContext = Record<string, unknown>;
-export type TAutomataPayload = Record<string, unknown> | null;
+<%~ include('sharedTypes', it) %>
 export type TReducerPayload = Exclude<TAutomataPayload, null>;
 
-export declare const statesDictionary: Record<string, TStateId>;
-export declare const actionsDictionary: Record<string, TActionId>;
-export declare const eventDictionary: Record<string, number>;
-export declare const actionsMap: Readonly<Record<string, string>>;
-export declare const statesMap: Readonly<Record<string, string>>;
+export declare const statesDictionary: Readonly<<%~ JSON.stringify(it.states, null, 2) %>>;
+export declare const actionsDictionary: Readonly<<%~ JSON.stringify(it.actions, null, 2) %>>;
+export declare const eventDictionary: {
+<% for (const name of it.eventNames) { %>
+  readonly <%~ JSON.stringify(name) %>: number;
+<% } %>
+};
+export declare const actionsMap: { readonly [K in keyof typeof actionsDictionary]: K };
+export declare const statesMap: { readonly [K in keyof typeof statesDictionary]: K };
+export declare const functionDictionary: TFunctionRegistry;
 
+export type TStateId = (typeof statesDictionary)[keyof typeof statesDictionary];
+export type TActionId = (typeof actionsDictionary)[keyof typeof actionsDictionary];
 export type TActions<%~ it.className %> = keyof typeof actionsMap;
-
-type TFunctionRegistry = {
-  register(nameOrDict: string | Record<string, (...args: unknown[]) => unknown>, fn?: (...args: unknown[]) => unknown): void;
-  get(name: string): ((...args: unknown[]) => unknown) | undefined;
-  call(name: string, ...args: unknown[]): unknown;
-  has(name: string): boolean;
-};
-
-type TTransitionEntry = {
-  state: TStateId;
-  context: TAutomataContext;
-  action?: TActionId | null;
-  cycle?: number;
-};
-
-type TEventAdapter = {
-  addEventEmitter(stateId: number, fn: (ctx: TTransitionEntry) => unknown): void;
-  addEventListener(eventId: number, fn: (ev: { event: number; meta: TAutomataPayload }) => unknown): void;
-  handleEvent(ev: { event: number; meta: TAutomataPayload }): Array<{ action: number; payload: TAutomataPayload }>;
-  handleTransition(ctx: TTransitionEntry): unknown[];
-};
 
 type TEventBus = {
   correlationId: string;
-  subscribe(eventId: number, fn: (ev: { event: number; meta: TAutomataPayload }) => unknown): void;
-  unsubscribe(eventId: number, fn: (ev: { event: number; meta: TAutomataPayload }) => unknown): void;
-  dispatch(...events: Array<{ event: number; meta: TAutomataPayload }>): void;
-  getEventStack(): Array<{ event: number; meta: TAutomataPayload }>;
+  subscribe(eventId: number, fn: (event: TEvent) => unknown): void;
+  unsubscribe(eventId: number, fn: (event: TEvent) => unknown): void;
+  dispatch(...events: TEvent[]): void;
+  getEventStack(): TEvent[];
 };
 
 export type T<%~ it.className %>Instance = {
   readonly state: TStateId;
   readonly context: TAutomataContext;
-  readonly lastAction: TActionId | null;
+  readonly lastAction: TActionId | <% if (it.bypassId != null) { %><%~ it.bypassId %> | <% } %>null;
   readonly currentCycle: number;
   readonly eventAdapter: TEventAdapter;
-  onEmittedEvents(listener: (events: Array<{ event: number; meta: TAutomataPayload }>) => void): () => void;
-  dispatch(ap: { action: TActionId; payload: TAutomataPayload }): { state: TStateId; context: TAutomataContext };
+  onEmittedEvents(listener: (events: TEvent[]) => void): () => void;
+  dispatch(ap: TAction): { state: TStateId; context: TAutomataContext };
   getContext(): { state: TStateId; context: TAutomataContext };
   pause(): T<%~ it.className %>Instance;
   resume(): T<%~ it.className %>Instance;
@@ -58,9 +41,12 @@ export type T<%~ it.className %>Instance = {
 };
 
 export declare function getEpoch(): number;
-export declare function getState(name: string): TStateId;
-export declare function getAction(name: string): TActionId;
-export declare function createAction(name: string, payload: TAutomataPayload): { action: TActionId; payload: TAutomataPayload };
+export declare function getState<K extends keyof typeof statesDictionary>(name: K): (typeof statesDictionary)[K];
+export declare function getState(name: string): TStateId | undefined;
+export declare function getAction<K extends keyof typeof actionsDictionary>(name: K): (typeof actionsDictionary)[K];
+export declare function getAction(name: string): TActionId | undefined;
+export declare function createAction<K extends keyof typeof actionsDictionary>(name: K, payload: TAutomataPayload): { action: (typeof actionsDictionary)[K]; payload: TAutomataPayload };
+export declare function createAction(name: string, payload: TAutomataPayload): { action: TActionId | undefined; payload: TAutomataPayload };
 export declare function hasState(instance: T<%~ it.className %>Instance, state: string): boolean;
 export declare function create<%~ it.className %>(): T<%~ it.className %>Instance;
 type TBusMachine =
@@ -70,18 +56,15 @@ type TBusMachine =
   }
   | {
     readonly eventAdapter: Pick<TEventAdapter, 'handleEvent'>;
-    dispatch(ap: { action: TActionId; payload: TAutomataPayload }): unknown;
+    dispatch(ap: TAction): unknown;
     onEmittedEvents: T<%~ it.className %>Instance['onEmittedEvents'];
   };
 export declare function createEventBus<Machines extends Record<string, object>>(
   id: string,
   FSMs: { [K in keyof Machines]: () => Machines[K] & TBusMachine },
 ): [TEventBus, Machines, () => void];
-export declare function createFunctionRegistry(builtIns: Record<string, (...args: unknown[]) => unknown>): TFunctionRegistry;
-export declare function createEventAdapter(): TEventAdapter;
 export declare function create<%~ it.className %>EventAdapter(
-  owner?: Pick<T<%~ it.className %>Instance, 'state' | 'lastAction' | 'currentCycle'> | null,
+  owner?: { readonly state: number; readonly lastAction: number | null; readonly currentCycle: number } | null,
 ): TEventAdapter;
 
-declare const _default: typeof create<%~ it.className %>;
-export default _default;
+export default create<%~ it.className %>;

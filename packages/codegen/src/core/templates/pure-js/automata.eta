@@ -1,5 +1,5 @@
 <%~ include('../js/shared/imports/namespace', it) %>
-import { builtInFunctions, createFunctionRegistry, createEventAdapter } from './runtime.js';
+import { builtInFunctions, createFunctionRegistry, createEventAdapter } from './<%~ it.runtimeFilename %>';
 
 <%~ include('functions/module', it) %>
 <%~ include('../js/shared/forks/module', it) %>

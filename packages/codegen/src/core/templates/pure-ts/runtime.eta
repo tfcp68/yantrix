@@ -1,0 +1,4 @@
+<%~ include('sharedTypes', it) %>
+export declare const builtInFunctions: Record<string, TRegisteredFunction>;
+export declare function createFunctionRegistry(builtIns: Record<string, TRegisteredFunction>): TFunctionRegistry;
+export declare function createEventAdapter(): TEventAdapter;
