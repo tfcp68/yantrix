@@ -44,7 +44,8 @@ export type TDiagramTransitions = Record<string, Record<string, TDiagramAction>>
 
 export type TActionChain = {
 	chain: string[];
-	state: string;
+	/** A null destination stops this action without entering a state. */
+	state: string | null;
 };
 
 export type TActionChainParams = {

@@ -7,9 +7,8 @@ const stateEntries = Object.entries(predicates);
 <% for (const [stateId, actionPredicates] of stateEntries) { %>
 <% for (const [actionId, predicate] of Object.entries(actionPredicates ?? {})) { %>
 def _predicate_<%~ stateId %>_<%~ actionId %>(prev_context, payload, function_dictionary):
-<% for (const t of (predicate.transitions ?? [])) { const conds = (t.conditions ?? []).filter(c => c !== true); %>
-<%~ conds.length > 0 ? `    if ${conds.join(' and ')}:\n        return ${t.transitionStateId}\n` : `    return ${t.transitionStateId}\n` %>
-<% } %>    return None
+<%~ include('branches', { branches: predicate.branches, indent: '    ' }) %>
+    return None
 
 <% } %>
 <% } %>

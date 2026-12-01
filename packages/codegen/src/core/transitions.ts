@@ -36,6 +36,13 @@ export function getActionToStateFromStateModel(props: {
 				entry.withPredicate = entry.state.length > 1;
 			}
 		}
+		for (const [name, { chains }] of Object.entries(diagram.actionChains[id] ?? {})) {
+			if (!chains.some(path => path.chain.length || path.state === null)) continue;
+			const actionId = actions[name];
+			if (actionId == null) throw new Error(`Action ${name} not found`);
+			const entry = row[actionId] ??= { state: [], withPredicate: false, sourceStateId };
+			entry.withPredicate = true;
+		}
 		model[sourceStateId] = row;
 	}
 
