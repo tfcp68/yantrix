@@ -1,0 +1,133 @@
+
+
+class ModelSubscriberError(Exception):
+    """Original subscriber errors in notification order, after the model was committed."""
+
+    def __init__(self, errors):
+        super().__init__('Data Model subscribers failed')
+        self.errors = tuple(errors)
+
+
+class ModelStore:
+    """Application-wide Data Model. Treat snapshots and their contents as immutable."""
+
+    def __init__(self, initial_model):
+        self._model = self._check(initial_model)
+        self._listeners = {}
+
+    @staticmethod
+    def _check(model):
+        if not isinstance(model, (dict, list)):
+            raise TypeError('Data Model must be a dict or list')
+        return model
+
+    def get(self):
+        return self._model
+
+    def commit(self, model):
+        previous = self._model
+        if model is previous:
+            return
+        self._model = self._check(model)
+        errors = []
+        for listener in tuple(self._listeners.values()):
+            try:
+                listener(model, previous)
+            except Exception as error:
+                errors.append(error)
+        if errors:
+            raise ModelSubscriberError(errors)
+
+    def subscribe(self, listener):
+        if not callable(listener):
+            raise TypeError('Data Model listener must be callable')
+        self._listeners[id(listener)] = listener
+
+        def unsubscribe():
+            self._listeners.pop(id(listener), None)
+
+        return unsubscribe
+
+
+class EffectScheduler:
+    """Apply one FIFO batch of Events to a shared store on each explicit flush."""
+
+    def __init__(self, store, matrices=()):
+        self._store = store
+        self._effects_by_event = {}
+        self._pending = []
+        self._flushing = False
+        for matrix in matrices:
+            self.add_matrix(matrix)
+
+    @property
+    def pending_count(self):
+        return len(self._pending)
+
+    def add_matrix(self, matrix):
+        registration = object()
+        updated = self._effects_by_event.copy()
+        registered_events = []
+        for event_id, effects in matrix.items():
+            if effects is None:
+                continue
+            if not isinstance(effects, (list, tuple)) or not all(callable(effect) for effect in effects):
+                raise TypeError(f'Effects for Event {event_id} must be a sequence of callables')
+            # JSON object keys arrive as strings. Generated event dictionaries use numbers.
+            if isinstance(event_id, str):
+                event_id = int(event_id)
+            if isinstance(event_id, bool) or not isinstance(event_id, (int, float)):
+                raise TypeError('Effect Matrix keys must be numeric Event IDs')
+            updated[event_id] = updated.get(event_id, ()) + tuple((registration, effect) for effect in effects)
+            registered_events.append(event_id)
+        self._effects_by_event = updated
+
+        def remove():
+            updated = self._effects_by_event.copy()
+            for event_id in registered_events:
+                remaining = tuple(entry for entry in updated.get(event_id, ()) if entry[0] is not registration)
+                if remaining:
+                    updated[event_id] = remaining
+                else:
+                    updated.pop(event_id, None)
+            self._effects_by_event = updated
+
+        return remove
+
+    def enqueue(self, event):
+        event_id = event.get('event') if isinstance(event, dict) else None
+        if isinstance(event_id, bool) or not isinstance(event_id, (int, float)):
+            raise TypeError('Effect Scheduler requires a concrete Event')
+        self._pending.append(event)
+        return self
+
+    def clear(self):
+        self._pending.clear()
+        return self
+
+    def flush(self):
+        if self._flushing:
+            raise RuntimeError('Effect Scheduler cannot flush recursively')
+        batch, self._pending = self._pending, []
+        effects_by_event = self._effects_by_event
+        previous = self._store.get()
+        model = previous
+        applied = 0
+        self._flushing = True
+        try:
+            for event in batch:
+                for _, effect in effects_by_event.get(event['event'], ()):
+                    model = effect(event, model)
+                    if not isinstance(model, (dict, list)):
+                        raise TypeError('Effect must return a Data Model dict or list')
+                    applied += 1
+            self._store.commit(model)
+        finally:
+            self._flushing = False
+        return {
+            'model': self._store.get(),
+            'previous_model': previous,
+            'processed_events': len(batch),
+            'applied_effects': applied,
+            'changed': model is not previous,
+        }

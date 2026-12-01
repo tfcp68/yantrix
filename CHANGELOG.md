@@ -52,6 +52,8 @@
 
 ## v0.6.0
 
+Generated Python modules now include `ModelStore` and `EffectScheduler` for applying hand-registered effects to a shared snapshot in one batch.
+
 ### Breaking changes in 0.6.0
 
 Regenerating a diagram with `emit/` or a supported `effect/` on a `+ByPass` `State` now publishes those `Events`.
