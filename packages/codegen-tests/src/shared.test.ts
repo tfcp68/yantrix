@@ -139,6 +139,71 @@ const pythonCmd = isPythonAvailable();
 const describeExec = pythonCmd ? describe : describe.skip;
 const generatedDir = genPath('');
 
+const partialReducerDiagram = `stateDiagram-v2
+[*] --> Idle: Init
+Idle --> Seeded: Seed
+Seeded --> Mapped: Map
+note left of Idle
+  +Init
+end note
+note left of Seeded
+  #{property1, property2, property3, zero, off, blank, priorNull, written} <= $a, $b, $c, $zero, $off, $blank, $priorNull, $old
+end note
+note left of Mapped
+  #{written} <= $replacement
+  #{property1, property2, property3, zero, off, blank, priorNull, firstSeen, withDefault = 99, written} <= #property2, #property3
+end note`;
+
+const seedValues = { a: 11, b: 22, c: 33, zero: 0, off: false, blank: '', priorNull: null, old: 'before' };
+const partialSteps = [
+	{ action: 'Seed', payload: seedValues },
+	{ action: 'Map', payload: { replacement: 'after' } },
+];
+
+describe.each([
+	[ModuleNames.JavaScript, 'js'],
+	[ModuleNames.TypeScript, 'ts'],
+	[ModuleNames.PureJavaScript, 'js'],
+	[ModuleNames.PureTypeScript, 'js'],
+	[ModuleNames.Python, 'py'],
+] as const)('partial reducer in %s', (lang, ext) => {
+	it.skipIf(lang === ModuleNames.Python && !pythonCmd)('maps sources in order and retains every unmatched target', async () => {
+		const fixture = `partial_reducer_${lang.replaceAll('-', '_')}`;
+		await generateAndSave({ input: partialReducerDiagram, automataName: 'PartialReducer', lang }, fixture);
+		const file = genPath(`${fixture}_generated.${ext}`);
+		let contexts;
+		if (lang === ModuleNames.Python) {
+			const program = `
+import json, runpy, sys
+module = runpy.run_path(sys.argv[1])
+machine = module['create_partial_reducer']()
+contexts = []
+for step in json.load(sys.stdin):
+    action = module['actions_dictionary'][step['action']]
+    snapshot = machine['dispatch']({'action': action, 'payload': step['payload']})
+    contexts.append(snapshot['context'])
+print(json.dumps(contexts))
+`;
+			contexts = JSON.parse(execFileSync(pythonCmd!, ['-B', '-c', program, file], {
+				input: JSON.stringify(partialSteps),
+				encoding: 'utf8',
+				timeout: 10000,
+			}));
+		} else {
+			const mod = await import(file);
+			const machine = mod.PartialReducer ? new mod.PartialReducer() : mod.createPartialReducer();
+			contexts = partialSteps.map(({ action, payload }) =>
+				machine.dispatch({ action: mod.actionsDictionary[action], payload }).context,
+			);
+		}
+		const seeded = { property1: 11, property2: 22, property3: 33, zero: 0, off: false, blank: '', priorNull: null, written: 'before' };
+		expect(contexts).toStrictEqual([
+			seeded,
+			{ ...seeded, property1: 22, property2: 33, written: 'after', firstSeen: null, withDefault: null },
+		]);
+	});
+});
+
 // Only Active has a local outgoing transition. Idle and Parked still accept global actions.
 const globalActionsDiagram = `stateDiagram-v2
   [*] --> Idle: Reset

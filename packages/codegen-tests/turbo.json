@@ -1,0 +1,8 @@
+{
+	"extends": ["//"],
+	"tasks": {
+		"test": {
+			"inputs": ["__tests__/**", "src/**", "package.json", "tsconfig.json", "../../docs/**/*.md"]
+		}
+	}
+}

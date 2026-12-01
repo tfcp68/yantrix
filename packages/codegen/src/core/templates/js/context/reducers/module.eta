@@ -2,7 +2,7 @@
 prevContext
 <% } else { %>
 {
-<%~ it.transition.items.map((item) => {
+<% const entries = it.transition.items.map((item) => {
   if (item.kind === 'withReducer') {
     return item.boundValues.map((bv) => include('item', { boundValue: bv })).join(',\n\t');
   }
@@ -11,6 +11,12 @@ prevContext
     identifier: item.identifier,
     expression: item.defaultExpressionValueRight,
   })}`;
-}).join(',\n\t') %>
+});
+for (const key of it.transition.unassignedKeys) {
+  const field = JSON.stringify(key);
+  entries.push(`[${field}]: prevContext != null && Object.prototype.hasOwnProperty.call(prevContext, ${field}) ? prevContext[${field}] : null`);
+}
+%>
+<%~ entries.join(',\n\t') %>
 }
 <% } %>

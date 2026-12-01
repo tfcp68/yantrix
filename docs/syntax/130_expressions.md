@@ -8,16 +8,13 @@ title: Expressions
 function calls around some property key, so `Expression` is either a `<PROPERTY_NAME>`,
 a `<FUNC_OPERATOR>(<PROPERTY_NAME>[,<CONSTANT_ARGS>...])` or a `<FUNC_OPERATOR>(<FUNC_OPERATOR>)`, i.e.
 
--   `index` : returns value of `index` key in a related source object
--   `sum(index,2)` : returns arithmetic result `index+2`, where `index` is converted to decimal
--   `round(sum(index,2))` : return the rounded result of a previous operation
+-   `#index` reads the `index` key from the state context
+-   `add(#index, 2)` adds 2 to the numeric context value
+-   `round(add(#index, 2))` rounds the result
 
 ## Bound Property
 
-In any case, an `Expression` has a primary operand which is hereby called `Bound Property`. The `Property` is always the
-first (leftmost) argument in the tree of calls. `Bound Property` is the one that will receive a default value, if set.
-Other properties used in an `Expression` can't have a default value. This limitation is intentional and aims to force
-explicitness and reduce the probability of an undesired pitfall in code.
+A property reference identifies its source: `#index` reads `Context`, `$index` reads the incoming `Payload`, and `%%index` reads a build-time constant. A context or payload reference can supply a default, as in `#index = 0`.
 
 ## Recursion
 
@@ -26,16 +23,8 @@ forcing you to explicitly define complex composition of functions as a new funct
 
 ## Multiple properties
 
-An `Expression` can reference more than one property as arguments of functions, but all except for the leftmost one are
-not considered `Bound Properties`
+Each function argument can read a different property and use its own default. For example, `add(#index = 0, $step = 1)` adds the incoming step to the current index.
 
-## Null Property
+## Functions without arguments
 
-If the most deeply nested function of an `Expression` does not require a parameter, the `Bound Property` is considered
-to equal `Null` for the sake of unification. This value would be passed as an argument to the function if its definition
-does actually have a parameter. Example:
-
--   `random()`: returns `Math.random()` value, compare to `random`, which would be a property reference
--   `if(isGreater(random(),0.5),f1(some_property),f2(some_property))`: applies one of two functions `f1`,`f2`
-    to `some_property` randomly with 50% chance. However, since the leftmost argument is absend, the `Bound Property`
-    is `Null`
+A function with no arguments can provide a value without reading any property. For example, `_currentCycle()` returns the machine's cycle, and `isEven(_currentCycle())` tests whether that cycle is even.

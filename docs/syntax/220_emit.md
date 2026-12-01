@@ -8,7 +8,7 @@ title: Emitting Events
 
 ## Syntax
 
-```text
+```ebnf
 emit/<EVENT_NAME>
 emit/<EVENT_NAME> (<META_KEY_LIST>)
 emit/<EVENT_NAME> (<META_KEY_LIST>) <= #{<CONTEXT_KEY_LIST>}
