@@ -54,7 +54,6 @@ note right of INIT
 	+ByPass
 	+Init
 	#{counter} <= $counter = 10
-	define/isZero (v) => isEqual(v, 0)
 end note
 note left of WORKING
 	#{counter} <= add(#counter, neg($value = 1))

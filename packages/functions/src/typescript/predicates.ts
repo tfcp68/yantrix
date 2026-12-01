@@ -178,6 +178,12 @@ export function isPositive(value: number): boolean {
 	return value > 0;
 }
 
+/** Returns true for numeric zero, including negative zero. */
+export function isZero(value: number): boolean {
+	if (!Number.isFinite(value)) return invalid('INVALID_NUMERIC_ARGUMENT');
+	return value === 0;
+}
+
 // ==============================
 // Lookup predicates
 // ==============================

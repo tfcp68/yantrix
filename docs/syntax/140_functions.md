@@ -142,6 +142,6 @@ Replaying a queue with `resume()` uses the current cycle for every entry and lea
 | `_currentCycle`  | () => **Number**   | `FSM` | Per-instance transition counter, starting at 1 and incremented on each successful dispatch |
 | `_currentTimestamp`  | () => **Number**   | any | Current system time in microseconds |
 | `_currentTime`  | () => **String**   | any | Current date and time in ISO-8601 format |
-| `random`    |                   () => **Number**                    | any | a uniform random number between 0 and 1, that is easily used as a **Binary** |
-| `random`    |        (**Number**, **Number**) => **Number**         | any | a uniform random number between low and upper boundary inclusive |
-| `weightedRandom`    |        (**Object**) => **String**         | any | a random key of `Object`, whereby `Object`'s values are interpreted as integer weights. If any of `Object` values is not a **Number**, throws an error |
+| `random`    |                   () => **Number**                    | any | either 0 or 1, with equal probability |
+| `random`    |        (**Number**, **Number**) => **Number**         | any | a uniform random integer from the lower bound (inclusive) to the upper bound (exclusive). Supply integer bounds with the lower bound smaller than the upper |
+| `weightedRandom`    |        (**Object**) => **String**         | any | a random key with probability proportional to its weight. Requires a nonempty object of positive integer weights. Available in JS/TS and their pure dialects. |

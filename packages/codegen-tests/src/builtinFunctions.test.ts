@@ -421,7 +421,7 @@ describe('builtin functions codegen', async () => {
 				// cObj: shared by omit, pick, keys, values (none mutate)
 				cObj: { a: 1 },
 				cKey: 'a',
-				// mBase/mPatch: exclusive to merge (_.merge mutates mBase)
+				// mBase/mPatch: exclusive to merge
 				mBase: { a: 1 },
 				mPatch: { b: 2 },
 				cItems: [{ n: 1 }, { n: 2 }, { n: 3 }],

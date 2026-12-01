@@ -41,7 +41,7 @@ describe('weightedRandom Function', () => {
 	it('should return a key based on its weight', () => {
 		const keys = ['a', 'b', 'c'];
 
-		const weights = Object.fromEntries(keys.map(key => [key, randomInteger(0, 10000)]));
+		const weights = Object.fromEntries(keys.map(key => [key, randomInteger(1, 10000)]));
 		const weightSum = Object.values(weights).reduce((acc, weight) => acc + weight, 0);
 
 		const expectedResultCount = Object.fromEntries(keys.map(key => [key, 0]));
