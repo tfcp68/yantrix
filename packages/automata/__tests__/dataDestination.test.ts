@@ -145,6 +145,22 @@ describe('dataDestination', () => {
 
 			expect(currentCycle + packets.length).toEqual(customInstance.currentCycle);
 		});
+
+		it('continues draining queued packets after a synchronous resolver error', async () => {
+			const error = new Error('First packet failed');
+			setResolver(vi.fn(() => Promise.resolve('ok')).mockImplementationOnce(() => {
+				throw error;
+			}));
+			await sampleInstance.send({ packet: 1 });
+			await sampleInstance.send({ packet: 2 });
+
+			sampleInstance.start();
+			await vi.waitFor(() => expect(sampleInstance.currentCycle).toBe(2));
+			const records = sampleInstance.requestEmitter();
+			expect(records.next().value).toEqual({ data: { id: sampleId, packet: 1 }, result: null, error });
+			expect(records.next().value).toEqual({ data: { id: sampleId, packet: 2 }, result: 'ok' });
+			expect(records.next().value).toBeNull();
+		});
 	});
 
 	describe('/send', () => {
@@ -238,25 +254,19 @@ describe('dataDestination', () => {
 			expect(sampleResolver2).not.toHaveBeenCalled();
 			expect(result).toBe(null);
 		});
-		it('should return the error thrown by resolver after send has been dispatched', async () => {
-			const sampleResolver2 = vitest.fn((_t: Record<string, any>) => Promise.reject(new Error('Test error')));
-			const sampleInstance2 = new BasicDataDestination({
-				id: uniqId(),
-				resolver: sampleResolver2,
+		it.each(['throws', 'rejects'])('records the error when the resolver %s during send', async (failure) => {
+			const error = new Error('Test error');
+			const resolver = vi.fn(() => {
+				if (failure === 'throws') throw error;
+				return Promise.reject(error);
 			});
-			sampleInstance2.start();
+			setResolver(resolver);
 			const data = { key: 'value' };
-			await sampleInstance2.send(data);
-			const result = await sampleInstance2.requestEmitter().next().value;
-			expect(sampleResolver2).toHaveBeenCalledWith({
-				...data,
-				id: sampleInstance2.id,
-			}, sampleInstance2);
-			expect(result).toEqual({
-				result: null,
-				data: { ...data, id: sampleInstance2.id },
-				error: new Error('Test error'),
-			});
+			const pending = sampleInstance.start().send(data);
+			const packet = { ...data, id: sampleId };
+			expect(resolver).toHaveBeenCalledWith(packet, sampleInstance);
+			await expect(pending).resolves.toBeNull();
+			expect(sampleInstance.requestEmitter().next().value).toEqual({ data: packet, result: null, error });
 		});
 	});
 	describe('/getBoundEvents', () => {

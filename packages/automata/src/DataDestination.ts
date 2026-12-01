@@ -94,7 +94,13 @@ export abstract class AbstractAgnosticDataDestination<
 		if (!this._resolver || !this.#_requestQueue.length)
 			return Promise.resolve(null);
 		const dataPacket = this.#_requestQueue.shift()!;
-		return this._resolver(dataPacket, this)
+		let pending: Promise<ResolveResultType>;
+		try {
+			pending = this._resolver(dataPacket, this);
+		} catch (error) {
+			pending = Promise.reject(error);
+		}
+		return pending
 			.then(
 				(result) => {
 					this.#_dataPacketQueue.push({ data: dataPacket, result });
