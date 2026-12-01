@@ -52,7 +52,8 @@
 
 ## v0.6.0
 
-Generated Python modules now include `ModelStore` and `EffectScheduler` for applying hand-registered effects to a shared snapshot in one batch.
+Python modules expose `ModelStore`, `EffectScheduler`, and `when_model` for batched, conditional effects.
+Stores support opt-in snapshot freezing and JSON validation. Multi-file output shares these helpers through `_yantrix_effects.py`.
 
 ### Breaking changes in 0.6.0
 

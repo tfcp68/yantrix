@@ -1,5 +1,6 @@
 """Execute the TypeScript scheduler's parity scenarios against a generated Python module."""
 import json
+from pathlib import Path
 import runpy
 import sys
 
@@ -11,11 +12,10 @@ def run(module, batches):
     store.subscribe(lambda next_model, previous: observers.append([previous, next_model]))
     scheduler = module['EffectScheduler'](store)
 
-    def debit(event, model):
-        amount = event['meta']['amount']
-        if model['count'] < amount:
-            return model
-        return {**model, 'count': model['count'] - amount}
+    debit = module['when_model'](
+        lambda event, model: model['count'] >= event['meta']['amount'],
+        lambda event, model: {**model, 'count': model['count'] - event['meta']['amount']},
+    )
 
     def reject(event, model):
         raise RuntimeError('broken effect')
@@ -54,4 +54,5 @@ def run(module, batches):
 
 
 if __name__ == '__main__':
+    sys.path.insert(0, str(Path(sys.argv[1]).resolve().parent))
     print(json.dumps(run(runpy.run_path(sys.argv[1]), json.load(sys.stdin))))

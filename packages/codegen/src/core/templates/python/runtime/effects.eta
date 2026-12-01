@@ -1,5 +1,73 @@
 
 
+from math import isfinite as _isfinite
+
+
+def when_model(predicate, transform):
+    """Apply the transformer on a predicate match, preserving identity on a miss."""
+    def effect(event, model):
+        return transform(event, model) if predicate(event, model) else model
+
+    return effect
+
+
+def _reject_model_write(*args, **kwargs):
+    raise TypeError('Data Model snapshot is read-only')
+
+
+class _FrozenDict(dict):
+    __slots__ = ()
+    __init__ = __setitem__ = __delitem__ = __ior__ = _reject_model_write
+    clear = pop = popitem = setdefault = update = _reject_model_write
+
+
+class _FrozenList(list):
+    __slots__ = ()
+    __init__ = __setitem__ = __delitem__ = __iadd__ = __imul__ = _reject_model_write
+    append = clear = extend = insert = pop = remove = reverse = sort = _reject_model_write
+
+
+def _prepare_model_value(value, path, freeze, validate, seen, active):
+    if value is None or type(value) in (str, bool, int):
+        return value
+    if type(value) is float:
+        if validate and not _isfinite(value):
+            raise TypeError(f'Data Model value at {path}: numbers must be finite')
+        return value
+    if type(value) not in (dict, list, _FrozenDict, _FrozenList):
+        raise TypeError(f'Data Model value at {path}: unsupported {type(value).__name__}')
+
+    key = id(value)
+    if validate and key in active:
+        raise TypeError(f'Data Model value at {path}: circular reference')
+    if key in seen:
+        return seen[key]
+    copy = freeze and type(value) not in (_FrozenDict, _FrozenList)
+    if not copy and not validate:
+        return value
+    # Allocate before descending to preserve shared children and freeze-only cycles.
+    mapping = isinstance(value, dict)
+    result = value
+    if copy:
+        result = dict.__new__(_FrozenDict) if mapping else list.__new__(_FrozenList)
+    seen[key] = result
+    active.add(key)
+    if mapping:
+        for field, child in value.items():
+            if type(field) is not str:
+                raise TypeError(f'Data Model value at {path}: object keys must be strings')
+            child = _prepare_model_value(child, f'{path}.{field}', freeze, validate, seen, active)
+            if copy:
+                dict.__setitem__(result, field, child)
+    else:
+        for index, child in enumerate(value):
+            child = _prepare_model_value(child, f'{path}[{index}]', freeze, validate, seen, active)
+            if copy:
+                list.append(result, child)
+    active.remove(key)
+    return result
+
+
 class ModelSubscriberError(Exception):
     """Original subscriber errors in notification order, after the model was committed."""
 
@@ -11,14 +79,17 @@ class ModelSubscriberError(Exception):
 class ModelStore:
     """Application-wide Data Model. Treat snapshots and their contents as immutable."""
 
-    def __init__(self, initial_model):
-        self._model = self._check(initial_model)
+    def __init__(self, initial_model, *, freeze=False, validate_serializable=False):
+        self._freeze = freeze
+        self._validate = validate_serializable
+        self._model = self._prepare(initial_model)
         self._listeners = {}
 
-    @staticmethod
-    def _check(model):
+    def _prepare(self, model):
         if not isinstance(model, (dict, list)):
             raise TypeError('Data Model must be a dict or list')
+        if self._freeze or self._validate:
+            return _prepare_model_value(model, '$', self._freeze, self._validate, {}, set())
         return model
 
     def get(self):
@@ -28,7 +99,8 @@ class ModelStore:
         previous = self._model
         if model is previous:
             return
-        self._model = self._check(model)
+        model = self._prepare(model)
+        self._model = model
         errors = []
         for listener in tuple(self._listeners.values()):
             try:
@@ -75,7 +147,10 @@ class EffectScheduler:
                 raise TypeError(f'Effects for Event {event_id} must be a sequence of callables')
             # JSON object keys arrive as strings. Generated event dictionaries use numbers.
             if isinstance(event_id, str):
-                event_id = int(event_id)
+                try:
+                    event_id = int(event_id)
+                except ValueError:
+                    raise TypeError(f'Effect Matrix key {event_id!r} must be a numeric Event ID') from None
             if isinstance(event_id, bool) or not isinstance(event_id, (int, float)):
                 raise TypeError('Effect Matrix keys must be numeric Event IDs')
             updated[event_id] = updated.get(event_id, ()) + tuple((registration, effect) for effect in effects)

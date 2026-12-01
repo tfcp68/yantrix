@@ -1,3 +1,11 @@
 <%~ it.python.builtins %>
 <%~ include('event_bus', it) %>
+<% if (it.sharedEffects) { %>
+
+if __package__:
+    from ._yantrix_effects import EffectScheduler, ModelStore, ModelSubscriberError, when_model
+else:
+    from _yantrix_effects import EffectScheduler, ModelStore, ModelSubscriberError, when_model
+<% } else { %>
 <%~ include('effects', it) %>
+<% } %>

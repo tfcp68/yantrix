@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ModuleNames } from '@yantrix/codegen';
 import { EffectScheduler, EventDictionary, ModelStore, whenModel } from '@yantrix/core';
-import { expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { pythonCmd } from './fixtures/python';
 import { generateAndSaveFiles } from './fixtures/utils';
 
@@ -81,22 +81,32 @@ it('runs ordered model effects, identity and recovery against the TypeScript ref
 	expect(runTypeScript()).toEqual(expected);
 });
 
-it.skipIf(!pythonCmd)('matches TypeScript snapshots and notifications in generated Python', async () => {
-	const input = `stateDiagram-v2
-		[*] --> Idle: Init
-		Idle --> Idle: Run
-		note right of Idle
-			+Init
-			emit/adjust
-			emit/debit
-			emit/reject
-		end note`;
-	const file = await generateAndSaveFiles({ input, automataName: 'Ledger', lang: ModuleNames.Python }, 'python_model_effects');
-	const runner = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures/pythonEffects.py');
-	const output = execFileSync(pythonCmd!, ['-B', runner, file], {
-		input: JSON.stringify(batches),
-		encoding: 'utf8',
-		timeout: 10000,
+describe.skipIf(!pythonCmd)('generated Python ModelStore and EffectScheduler', () => {
+	const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
+	let file: string;
+	beforeAll(async () => {
+		const input = `stateDiagram-v2
+			[*] --> Idle: Init
+			Idle --> Idle: Run
+			note right of Idle
+				+Init
+				emit/adjust
+				emit/debit
+				emit/reject
+			end note`;
+		file = await generateAndSaveFiles({ input, automataName: 'Ledger', lang: ModuleNames.Python }, 'python_model_effects');
 	});
-	expect(JSON.parse(output)).toEqual(expected);
+
+	it('matches TypeScript snapshots and notifications', () => {
+		const output = execFileSync(pythonCmd!, ['-B', path.join(fixtures, 'pythonEffects.py'), file], {
+			input: JSON.stringify(batches),
+			encoding: 'utf8',
+			timeout: 10000,
+		});
+		expect(JSON.parse(output)).toEqual(expected);
+	});
+
+	it('enforces subscriber, matrix, validation and freezing contracts', () => {
+		execFileSync(pythonCmd!, ['-B', path.join(fixtures, 'pythonEffectContracts.py'), file], { timeout: 10000 });
+	});
 });
