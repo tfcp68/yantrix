@@ -1,5 +1,5 @@
 export class <%~ it.className %> extends GenericAutomata {
-  static id = '<%~ it.className %>_<%~ Date.now() %>';
+  static id = '<%~ it.className %>';
   static actions = actionsMap;
   static states = statesMap;
 <%~ include('static', it) %>

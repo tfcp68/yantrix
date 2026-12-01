@@ -10,7 +10,7 @@ The snippets below use the [Quick Start slider diagram](../#quick-start).
 
 ## Identifier
 
-The `className` option names the generated class. Its static `id` combines that name with a generation timestamp.
+The `className` option names the generated class. The same name is its static `id`. Regenerating the class preserves this value.
 
 ```shell
 $ yantrix codegen ./slider.mermaid --outfile slider_controller.js --language JavaScript --className Slider
@@ -24,7 +24,7 @@ or
 import Slider from './slider_controller.js';
 ```
 ```javascript
-Slider.id.startsWith('Slider_'); // true
+Slider.id; // 'Slider'
 ```
 
 ## State Helpers

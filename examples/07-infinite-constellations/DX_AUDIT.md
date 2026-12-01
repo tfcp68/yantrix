@@ -38,7 +38,7 @@ A synchronous model renderer currently needs `createDataDestinationAdapter()(Nam
 
 ESLint ignores `examples/*/src/generated/**`.
 
-Generated class IDs currently include the generation timestamp, so an unchanged diagram still produces a different file on every run. The example therefore follows the repository-wide `**/generated` ignore contract and creates both artifacts in `predev`, `pretest` and `prebuild`. A framework follow-up should derive stable generated IDs from the diagram/class identity, leaving per-instance uniqueness to runtime instances.
+Generated class IDs now use the class name, so regenerating an unchanged diagram produces byte-identical class files. Each runtime instance has its own `correlationId`. The example follows the repository-wide `**/generated` ignore contract and creates both artifacts in `predev`, `pretest` and `prebuild`.
 
 ## Manual gameplay/reload checklist
 

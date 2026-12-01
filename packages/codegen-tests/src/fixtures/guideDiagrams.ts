@@ -33,17 +33,31 @@ export async function generateGuideDiagrams(
 	return markdown;
 }
 
-export async function runGuideConsumer(entry: string, label = entry) {
-	const program = ts.createProgram([entry], {
+export function checkConsumerTypes(entries: string[], label: string, emit = false) {
+	const program = ts.createProgram(entries, {
 		module: ts.ModuleKind.NodeNext,
 		target: ts.ScriptTarget.ES2022,
 		types: ['node'],
 		strict: true,
 		noUncheckedIndexedAccess: true,
+		noUnusedLocals: true,
+		noUnusedParameters: true,
+		exactOptionalPropertyTypes: true,
+		noImplicitOverride: true,
+		noPropertyAccessFromIndexSignature: true,
+		verbatimModuleSyntax: true,
 		noEmitOnError: true,
 	});
-	const diagnostics = ts.getPreEmitDiagnostics(program);
-	expect(diagnostics.map(diagnostic => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')), label).toEqual([]);
-	program.emit();
+	const diagnostics = ts.formatDiagnostics(ts.getPreEmitDiagnostics(program), {
+		getCanonicalFileName: name => name,
+		getCurrentDirectory: ts.sys.getCurrentDirectory,
+		getNewLine: () => '\n',
+	});
+	expect(diagnostics, label).toBe('');
+	if (emit) program.emit();
+}
+
+export async function runGuideConsumer(entry: string, label = entry) {
+	checkConsumerTypes([entry], label, true);
 	return import(entry.replace(/\.ts$/, '.js'));
 }

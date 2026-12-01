@@ -71,7 +71,7 @@ export function TrafficLightButton() {
 
 ## Multiple instances
 
-The generator sets `TrafficLight.id` to the class name plus a generation-time timestamp. All instances of that generated class share this value. Within a hook result, `id` exposes the same static class ID. When starting from an instance in TypeScript, `(machine.constructor as typeof TrafficLight).id` reads the static property.
+The generator sets `TrafficLight.id` to the class name, `'TrafficLight'`. All instances of that generated class share this value. Within a hook result, `id` exposes the same static class ID. When starting from an instance in TypeScript, `(machine.constructor as typeof TrafficLight).id` reads the static property.
 
 Each `new TrafficLight()` gets its own `machine.correlationId`. To give the instance a readable name in the React registry, pass `{ name: 'north' }` to `useFSM`, or add `name` alongside `selector` in `useFSMWithSelector`. Without a name the registry uses `machine.correlationId`. The hook's `getInstanceAutomata().id` returns the effective registry key. Its top-level `id` still identifies the class.
 

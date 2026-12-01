@@ -1,5 +1,5 @@
 <% if (it.transition.kind === 'prevContext') { %>
-prevContext
+_prevContext
 <% } else { %>
 {
 <% const entries = it.transition.items.map((item) => {
@@ -7,14 +7,14 @@ prevContext
     return item.boundValues.map((bv) => include('item', { boundValue: bv })).join(',\n\t');
   }
   return `${item.identifier}: ${include('../../shared/expressions/context/defaultPropertyContext', {
-    path: 'prevContext',
+    path: '_prevContext',
     identifier: item.identifier,
     expression: item.defaultExpressionValueRight,
   })}`;
 });
 for (const key of it.transition.unassignedKeys) {
   const field = JSON.stringify(key);
-  entries.push(`[${field}]: prevContext != null && Object.prototype.hasOwnProperty.call(prevContext, ${field}) ? prevContext[${field}] : null`);
+  entries.push(`[${field}]: _prevContext != null && Object.prototype.hasOwnProperty.call(_prevContext, ${field}) ? _prevContext[${field}] : null`);
 }
 %>
 <%~ entries.join(',\n\t') %>

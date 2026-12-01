@@ -132,6 +132,6 @@ export function getStatesByPass(diagram: TStateDiagramMatrixIncludeNotes, stateD
  */
 export const pathRecord = {
 	constant: 'constant',
-	context: 'prevContext',
+	context: '_prevContext',
 	payload: '_payload',
 };

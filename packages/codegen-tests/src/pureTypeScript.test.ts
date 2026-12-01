@@ -216,7 +216,7 @@ const [, machines, cleanup] = createEventBus('mixed', {
 expectTypeOf(machines.machine).toEqualTypeOf<typeof machine>();
 expectTypeOf(machines.idle.name).toEqualTypeOf<string>();
 cleanup();
-function checkInvalidFactory() {
+export function checkInvalidFactory() {
 	// @ts-expect-error A machine with an adapter must implement the emission subscription.
 	createEventBus('invalid', { invalid: () => ({ eventAdapter: machine.eventAdapter, dispatch: machine.dispatch }) });
 	// @ts-expect-error An emit-only subscription must also return an unsubscribe function.
