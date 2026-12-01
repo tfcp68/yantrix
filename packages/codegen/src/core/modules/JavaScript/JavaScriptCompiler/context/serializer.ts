@@ -12,7 +12,7 @@ import {
 	RawKeyItem,
 } from '@yantrix/yantrix-parser';
 import { TExpressionRecord, TStateDiagramMatrixIncludeNotes } from '../../../../../types/common';
-import { pathRecord } from '../../../../shared';
+import { getUnassignedContextKeys, pathRecord } from '../../../../shared';
 import { expressions } from '../expressions';
 
 export type TReducerSourceVM =
@@ -55,6 +55,7 @@ export type TContextTransitionVM =
 	| {
 		kind: 'object';
 		items: TContextItemVM[];
+		unassignedKeys: string[];
 	};
 
 export type TStateReducerEntryVM = {
@@ -243,27 +244,17 @@ function getContextTransitionModel(props: {
 		throw new Error(`Invalid state - ${props.value}`);
 	}
 
-	const ctxRes: TContextItemVM[] = [];
+	const statements = diagramState.notes ? getContextStatements(diagramState.notes) : [];
+	const items = statements.flatMap(ctx => getContextItem({ ctx, expressions: props.expressions }));
 
-	if (diagramState.notes) {
-		const contextStatements = getContextStatements(diagramState.notes);
-		contextStatements.forEach((ctx) => {
-			const newContext = getContextItem({
-				ctx,
-				expressions: props.expressions,
-			});
-
-			ctxRes.push(...newContext);
-		});
-	}
-
-	if (ctxRes.length === 0) {
+	if (items.length === 0) {
 		return { kind: 'prevContext' };
 	}
 
 	return {
 		kind: 'object',
-		items: ctxRes,
+		items,
+		unassignedKeys: getUnassignedContextKeys(statements),
 	};
 };
 
