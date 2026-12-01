@@ -9,6 +9,7 @@ const html = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../i
 
 beforeEach(() => {
 	vi.resetModules();
+	vi.stubGlobal('localStorage', jsdom.window.localStorage);
 	document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
 });
 
@@ -16,6 +17,7 @@ afterEach(() => {
 	window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }));
 	vi.restoreAllMocks();
 	localStorage.clear();
+	vi.unstubAllGlobals();
 });
 
 async function openPage() {
