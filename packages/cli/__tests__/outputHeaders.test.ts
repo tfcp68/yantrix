@@ -4,37 +4,61 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { afterAll, expect, it } from 'vitest';
+import { group } from '@clack/prompts';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { interactive } from '../src/commands/codegen/interactive';
+
+vi.mock(import('@clack/prompts'), async importOriginal => ({
+	...await importOriginal(),
+	group: vi.fn(),
+}));
 
 const cli = fileURLToPath(new URL('../bin/index.js', import.meta.url));
 const directory = mkdtempSync(join(tmpdir(), 'yantrix-cli-headers-'));
+const diagram = 'stateDiagram-v2\n[*] --> Ready: Reset';
 afterAll(() => rmSync(directory, { recursive: true, force: true }));
 
-it.each([
-	['javascript', 'js', true],
-	['TypeScript', 'ts', true],
-	['pure-javascript', 'js', true],
-	['pure-typescript', 'js', true],
-	['python', 'py', false],
-	['java', 'java', false],
-] as const)('writes the expected file header for %s', (language, extension, hasHeader) => {
-	const output = join(directory, `${language}.${extension}`);
-	const result = spawnSync(process.execPath, [
-		cli,
-		'codegen',
-		'--eval',
-		'stateDiagram-v2\n[*] --> Ready: Reset',
-		'--language',
-		language,
-		'--outfile',
-		output,
-	], { encoding: 'utf8' });
-	expect(result.status, result.stderr + result.stdout).toBe(0);
+function expectNoSuppressionHeader(output: string) {
 	const source = readFileSync(output, 'utf8');
-	if (hasHeader) {
-		expect(source).toMatch(/^\/\* eslint-disable \*\/\n\/\/ @ts-nocheck\n\n/);
-	} else {
-		expect(source).not.toContain('/* eslint-disable */');
-		expect(source).not.toContain('// @ts-nocheck');
-	}
+	expect(source.trim()).not.toBe('');
+	expect(source).not.toContain('/* eslint-disable */');
+	expect(source).not.toContain('// @ts-nocheck');
+}
+
+describe.each([
+	['javascript', 'js'],
+	['TypeScript', 'ts'],
+	['pure-javascript', 'js'],
+	['pure-typescript', 'js'],
+	['python', 'py'],
+	['java', 'java'],
+] as const)('%s output', (language, extension) => {
+	it('writes source without a suppression header in flag mode', () => {
+		const output = join(directory, `${language}.${extension}`);
+		const result = spawnSync(process.execPath, [
+			cli,
+			'codegen',
+			'--eval',
+			diagram,
+			'--language',
+			language,
+			'--outfile',
+			output,
+		], { encoding: 'utf8' });
+		expect(result.status, result.stderr + result.stdout).toBe(0);
+		expectNoSuppressionHeader(output);
+	});
+
+	it('writes source without a suppression header in interactive mode', async () => {
+		const output = join(directory, `${language}-interactive.${extension}`);
+		vi.mocked(group).mockResolvedValueOnce({
+			diagram,
+			language: language.toLowerCase(),
+			outfile: output,
+			className: 'GeneratedAutomata',
+			constants: '{}',
+		});
+		await interactive();
+		expectNoSuppressionHeader(output);
+	});
 });

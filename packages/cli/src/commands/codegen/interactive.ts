@@ -6,7 +6,7 @@ import { generateAutomataFromStateDiagram, ModuleNames } from '@yantrix/codegen'
 import { createStateDiagram, parseStateDiagram } from '@yantrix/mermaid-parser';
 import c from 'ansis';
 import { TLanguage } from '../../types/common';
-import { EVENT_BUS_ORDERS, EXIT_ERROR_CODE, EXIT_SUCCESS_CODE, getLanguageLabel, LANGUAGES, withCliHeader } from '../../utils/constants';
+import { EVENT_BUS_ORDERS, EXIT_ERROR_CODE, EXIT_SUCCESS_CODE, getLanguageLabel, LANGUAGES } from '../../utils/constants';
 import { isGitClean, isJSON } from '../../utils/utils';
 
 export async function interactive() {
@@ -268,9 +268,8 @@ export async function interactive() {
 
 	spinner.message('Generating Automata...');
 
-	const language = results.language as TLanguage;
 	const automata = await generateAutomataFromStateDiagram(matrix, {
-		outLang: language,
+		outLang: results.language as TLanguage,
 		className: results.className,
 		constants: results.constants,
 		functionFilePath: results.functionFile ?? undefined,
@@ -287,7 +286,7 @@ export async function interactive() {
 
 	try {
 		if (!existsSync(dirname(results.outfile))) mkdirSync(dirname(results.outfile), { recursive: true });
-		writeFileSync(results.outfile, withCliHeader(language, automata), { encoding: 'utf-8' });
+		writeFileSync(results.outfile, automata, { encoding: 'utf-8' });
 		spinner.stop(`Generated Automata saved to ${results.outfile}`);
 	} catch (err) {
 		const msg1 = 'An error occurred while writing Automata to file';

@@ -9,17 +9,6 @@ export function getLanguageLabel(language: TLanguage): string {
 
 export const EVENT_BUS_ORDERS: ReadonlyArray<NonNullable<IGenerateOptions['eventBusOrder']>> = ['fifo', 'lifo'];
 
-const scriptDialects: ReadonlySet<TLanguage> = new Set([
-	ModuleNames.JavaScript,
-	ModuleNames.TypeScript,
-	ModuleNames.PureJavaScript,
-	ModuleNames.PureTypeScript,
-]);
-
-export function withCliHeader(language: TLanguage, source: string): string {
-	return scriptDialects.has(language) ? `/* eslint-disable */\n// @ts-nocheck\n\n${source}` : source;
-}
-
 export const EXIT_ERROR_CODE = 1;
 
 export const EXIT_SUCCESS_CODE = 0;
