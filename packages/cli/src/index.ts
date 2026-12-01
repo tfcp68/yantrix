@@ -55,8 +55,9 @@ Positionals:
                                                                         [string]
 
 Options:
-  -l, --language      Output file language. Currently supported: javascript,
-                      typescript, pure-javascript, pure-typescript, python, java
+  -l, --language      Output dialect. Choices: javascript, typescript, python,
+                      java (experimental source tables only),
+                      pure-javascript, pure-typescript
                                                                         [string]
   -o, --outfile       Output Automata file path                         [string]
   -c, --className     Name of the generated Automata class              [string]
@@ -119,7 +120,7 @@ import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import pkg from '../package.json';
 import { codegen } from './commands/codegen/codegen';
-import { EVENT_BUS_ORDERS, LANGUAGES } from './utils/constants';
+import { EVENT_BUS_ORDERS, getLanguageLabel, LANGUAGES } from './utils/constants';
 
 export * from './types/common';
 
@@ -139,7 +140,7 @@ yargs(hideBin(process.argv))
 				})
 				.option('language', {
 					alias: 'l',
-					describe: `Output file language. Currently supported: ${LANGUAGES.join(', ')}`,
+					describe: `Output dialect. Choices: ${LANGUAGES.map(getLanguageLabel).join(', ')}`,
 					type: 'string',
 					coerce: l => l.toLowerCase(),
 				})

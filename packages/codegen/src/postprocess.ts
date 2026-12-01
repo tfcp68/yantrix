@@ -43,7 +43,7 @@ const FORMAT_BY_DIALECT: Record<TOutLang, (code: string) => Promise<string>> = {
 	[ModuleNames.JavaScript]: code => formatJS(code, 'babel'),
 	[ModuleNames.TypeScript]: code => formatJS(code, 'typescript'),
 	[ModuleNames.Python]: formatPython,
-	[ModuleNames.Java]: code => formatJS(code, 'babel'),
+	[ModuleNames.Java]: code => Promise.resolve(code),
 	[ModuleNames.PureJavaScript]: code => formatJS(code, 'babel'),
 	[ModuleNames.PureTypeScript]: code => formatJS(code, 'typescript'),
 };

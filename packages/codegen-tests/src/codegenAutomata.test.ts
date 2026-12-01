@@ -1,7 +1,8 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ModuleNames } from '@yantrix/codegen';
-import { describe, expect, it } from 'vitest';
+import { generateAutomataFiles, generateAutomataFromStateDiagram, ModuleNames, Modules } from '@yantrix/codegen';
+import { createStateDiagram, parseStateDiagram } from '@yantrix/mermaid-parser';
+import { describe, expect, it, vi } from 'vitest';
 import { generateAndSave } from './fixtures/utils.js';
 
 const input = `stateDiagram-v2
@@ -26,6 +27,20 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 const getGeneratedFixturePath = (name: string) => path.resolve(dirname, 'fixtures/generated', name);
 
 describe('codegen output', () => {
+	it('preserves Java source with beautify enabled in both APIs', async () => {
+		const diagram = await createStateDiagram(await parseStateDiagram('stateDiagram-v2\n[*] --> Ready'));
+		const options = { outLang: ModuleNames.Java, className: 'Ready', beautify: true };
+		// Babel can parse and reformat this Java declaration, so its silent fallback cannot mask a regression.
+		const source = 'class Ready{}';
+		const generator = vi.spyOn(Modules.java.prototype, 'getCode').mockReturnValue(source);
+		try {
+			expect(await generateAutomataFromStateDiagram(diagram, options)).toBe(source);
+			expect(await generateAutomataFiles(diagram, options)).toEqual({ 'Ready.java': source });
+		} finally {
+			generator.mockRestore();
+		}
+	});
+
 	describe('gamePhaseAutomata', async () => {
 		await generateAndSave({ input, automataName: 'GamePhaseAutomata', lang: ModuleNames.JavaScript }, 'GamePhaseAutomata');
 		const { GamePhaseAutomata, actionsDictionary, statesDictionary } = await import(

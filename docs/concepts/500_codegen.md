@@ -14,8 +14,7 @@ of truth for the running code, several things follow naturally:
 runtime. They cannot contradict each other because they are the same file.
 
 **Polyglot from one source.** A single `.mermaid` diagram generates a TypeScript class, a
-zero-dependency JS factory, a Python module, or a Java class. The business logic lives once;
-the target language is a flag.
+zero-dependency JS factory, or a Python module. Choose a dialect that implements the diagram’s features.
 
 **Review-friendly.** FSM changes appear in diffs as Mermaid syntax, which non-engineers can
 read. The generated output changes are a consequence, not the subject of review.
@@ -65,8 +64,8 @@ emitted `Event`, `Effects` still run in `Effect Matrix` registration order and t
 in their declaration order.
 
 `generateAutomataFromStateDiagram` and `generateAutomataFiles` accept this option
-for JavaScript, TypeScript, their pure dialects, and Python. Java generates an
-`FSM` without an `Event Bus` and rejects an explicit `eventBusOrder` option. On the
+for JavaScript, TypeScript, their pure dialects, and Python. The experimental Java target
+rejects an explicit `eventBusOrder` because it has no generated `Event Bus`. On the
 command line, use `--eventBusOrder fifo` or `--eventBusOrder lifo`.
 
 ## Supported languages
