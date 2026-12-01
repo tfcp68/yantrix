@@ -1,8 +1,6 @@
 name: "All os tests"
 
 on:
-  pull_request:
-    branches: [main]
   workflow_dispatch:
   workflow_call:
   merge_group: {}
