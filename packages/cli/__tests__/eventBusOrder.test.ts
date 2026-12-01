@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,13 +22,16 @@ it.each([
 	[undefined, [1, 2]],
 	['fifo', [1, 2]],
 	['lifo', [2, 1]],
-] as const)('generates a bus with the selected order (%s)', async (order, expected) => {
+] as const)('generates a bus with the selected order (%s)', (order, expected) => {
 	const { output, result } = generate(order);
 	expect(result.status, result.stderr + result.stdout).toBe(0);
-	const { createEventBus } = await import(pathToFileURL(output).href);
-	const [bus] = createEventBus('test', {});
-	bus.dispatch({ event: 1, meta: null }, { event: 2, meta: null });
-	expect(bus.getEventStack().map(({ event }: { event: number }) => event)).toEqual(expected);
+	const events = execFileSync(process.execPath, ['--input-type=module', '--eval', `
+		const { createEventBus } = await import(process.argv[1]);
+		const [bus] = createEventBus('test', {});
+		bus.dispatch({ event: 1, meta: null }, { event: 2, meta: null });
+		process.stdout.write(JSON.stringify(bus.getEventStack().map(({ event }) => event)));
+	`, pathToFileURL(output).href], { encoding: 'utf8' });
+	expect(JSON.parse(events)).toEqual(expected);
 });
 
 it('rejects an invalid event bus order before writing the generated file', () => {

@@ -97,7 +97,9 @@ describe('programmatic storage bindings', () => {
 			emitDeclarationOnly: true,
 		});
 		const diagnostics = ts.getPreEmitDiagnostics(program);
-		const unexpected = diagnostics.filter(diagnostic => diagnostic.file?.fileName !== incompatible);
+		const incompatibleSource = program.getSourceFile(incompatible);
+		expect(incompatibleSource).toBeDefined();
+		const unexpected = diagnostics.filter(diagnostic => diagnostic.file !== incompatibleSource);
 		expect(unexpected.map(diagnostic => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'))).toEqual([]);
 		expect(diagnostics.map(diagnostic => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')).join('\n'))
 			.toMatch(/number.*string|string.*number/s);

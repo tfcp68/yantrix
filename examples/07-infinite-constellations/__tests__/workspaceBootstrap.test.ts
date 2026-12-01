@@ -21,10 +21,11 @@ describe('example workspace bootstrap', () => {
 
 	it('builds the required workspace packages when an entrypoint is missing', () => {
 		const runBuild = vi.fn(() => 0);
+		const missingEntrypoint = path.join('/repo', 'packages/storage/dist/index.js');
 
 		expect(ensureWorkspaceBuild({
 			workspaceRoot: '/repo',
-			exists: (entrypoint: string) => !entrypoint.includes('packages/storage'),
+			exists: (entrypoint: string) => entrypoint !== missingEntrypoint,
 			runBuild,
 		})).toBe(true);
 		expect(runBuild).toHaveBeenCalledOnce();
