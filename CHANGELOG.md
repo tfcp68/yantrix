@@ -69,6 +69,10 @@ Inside `emit/`, `_currentStateName()` and `_currentStateId()` now identify the e
 Regenerating a diagram can change which branch a `Fork` takes when more than one condition matches. Conditions are
 checked in diagram order with the default path last, as documented. Previously the parser ordered them alphabetically.
 
+When a nested `Fork` matches no branch and has no default, the `Action` stops without a transition.
+Previously evaluation fell through to later branches of the enclosing `Fork`. Conditions on a `Fork`
+or guarded transition whose paths all lead to one `State` are now evaluated. Previously they were ignored.
+
 Each `Action` can take up to 512 automatic `[-]` transitions. Exceeding the limit aborts the batch with an error naming the bypass `State`.
 
 Standalone `FSMs` (pure JavaScript, pure TypeScript, Python) publish their own `Events` for each committed transition.
