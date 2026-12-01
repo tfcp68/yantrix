@@ -193,18 +193,19 @@ export function createAutomata<
 						)}`,
 					);
 				}
+				if (this.isPaused()) {
+					this.#actionQueue = this.getActionQueue().concat(actionWithPayload);
+					return this.getContext();
+				}
+				if (!this.isEnabled()) return this.getContext();
+
 				const transitions: TAutomataStateContext<StateType, ContextType>[] = [];
 				const stateWithContext = this.#reduceActions(this.getActionQueue(), transitions);
 				const reducedValue = this.#reduceAction(actionWithPayload, stateWithContext, transitions);
-				if (this.isPaused()) {
-					this.#actionQueue = this.getActionQueue().concat(actionWithPayload);
-				} else if (this.isEnabled()) {
-					this.clearActionQueue();
-					this.setContext(reducedValue);
-					this.incrementCycle();
-
-					this.#emitTransitions(transitions);
-				}
+				this.clearActionQueue();
+				this.setContext(reducedValue);
+				this.incrementCycle();
+				this.#emitTransitions(transitions);
 				return reducedValue;
 			}
 

@@ -2,7 +2,24 @@ export const statesDictionary = <%~ JSON.stringify(it.stateDictionary.getDiction
 
 export const actionsDictionary = <%~ JSON.stringify(Object.fromEntries(Object.entries(it.actionDictionary.getDictionary()).filter(([k]) => k !== '[-]')), null, 2) %>;
 
-export const eventDictionary = <%~ JSON.stringify(it.eventDictionary.getDictionary(), null, 2) %>;
+<% const eventEntries = Object.entries(it.eventDictionary.getDictionary()); if (eventEntries.length) { %>
+// Standalone modules in one realm share IDs even when their generated hashes collide.
+const eventRegistryKey = Symbol.for('@yantrix/pure/event-dictionary/v1');
+const eventRegistry = globalThis[eventRegistryKey] ??= { byName: new Map(), usedIds: new Set() };
+function registerEvent([name, preferredId]) {
+  let id = eventRegistry.byName.get(name);
+  if (id === undefined) {
+    id = preferredId;
+    while (eventRegistry.usedIds.has(id)) id++;
+    eventRegistry.byName.set(name, id);
+    eventRegistry.usedIds.add(id);
+  }
+  return [name, id];
+}
+export const eventDictionary = Object.fromEntries(<%~ JSON.stringify(eventEntries) %>.map(registerEvent));
+<% } else { %>
+export const eventDictionary = {};
+<% } %>
 
 export const actionsMap = <%~ JSON.stringify(Object.fromEntries(Object.entries(it.dictionaries.actionsMap).filter(([k]) => k !== '[-]')), null, 2) %>;
 

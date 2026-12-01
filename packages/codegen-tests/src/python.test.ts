@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { generateStorageBindings, ModuleNames } from '@yantrix/codegen';
 import { describe, expect, it } from 'vitest';
 import templates from './fixtures/eventsTemplates.js';
+import { pythonCmd } from './fixtures/python.js';
 import { generateAndSave, generateAutomata } from './fixtures/utils.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -26,22 +27,6 @@ note left of Off
 end note
 `;
 
-function isPythonAvailable(): string | null {
-	const candidates = process.env.PYTHON
-		? [process.env.PYTHON]
-		: ['python', 'py', 'python3'];
-	for (const cmd of candidates) {
-		try {
-			execFileSync(cmd, ['--version'], { stdio: 'ignore' });
-			return cmd;
-		} catch {
-			// try next
-		}
-	}
-	return null;
-}
-
-const pythonCmd = isPythonAvailable();
 const describeExec = pythonCmd ? describe : describe.skip;
 
 function pythonStorageBinding(module: string) {
@@ -130,7 +115,7 @@ describe('python codegen - structural validation', async () => {
 	});
 
 	it('generates _get_default_context', () => {
-		expect(code).toContain('def _get_default_context(prev_context, payload)');
+		expect(code).toContain('def _get_default_context(prev_context, payload, function_dictionary)');
 	});
 
 	it('generates factory function', () => {
@@ -168,7 +153,7 @@ describe('python codegen - no pydash, selective functions', async () => {
 	Active --> Active: Update
 note left of Active
 	+Init
-	#{ doubled = 0 } <= mult($val, 2)
+	#{ doubled = 0 } <= mult($val=0, 2)
 end note
 `;
 	const code = await generateAutomata({
@@ -225,8 +210,8 @@ describe('python codegen - builtin functions structural', async () => {
 	Active --> Active: Update
 note left of Active
 	+Init
-	#{ doubled = 0 } <= mult($val, 2)
-	#{ clamped = 0 } <= if(isGreater($v, 100), 100, $v)
+	#{ doubled = 0 } <= mult($val=0, 2)
+	#{ clamped = 0 } <= if(isGreater($v=0, 100), 100, $v=0)
 end note
 `;
 
@@ -256,7 +241,7 @@ describe('python codegen - define directive structural', async () => {
 note left of S
 	+Init
 	define/double(x) => mult(x, 2)
-	#{ result = 0 } <= double($n)
+	#{ result = 0 } <= double($n=0)
 end note
 `;
 
@@ -421,8 +406,9 @@ import sys
 sys.path.insert(0, r'${generatedDir}')
 from py_traffic_generated import create_traffic_light, actions_dictionary
 fsm = create_traffic_light()
+assert fsm['current_cycle']() == 1
 fsm['dispatch']({'action': actions_dictionary['Switch'], 'payload': {}})
-assert fsm['current_cycle']() == 1, f"Expected 1, got {fsm['current_cycle']()}"
+assert fsm['current_cycle']() == 2, f"Expected 2, got {fsm['current_cycle']()}"
 print('ok')
 `.trim();
 		const out = execFileSync(pythonCmd!, ['-c', script.replace(/\n/g, '; ')], { encoding: 'utf8', timeout: 10000 });
@@ -452,8 +438,10 @@ sys.path.insert(0, r'${generatedDir}')
 from py_traffic_generated import create_traffic_light, states_dictionary
 fsm = create_traffic_light()
 before = fsm['state']()
+before_cycle = fsm['current_cycle']()
 fsm['dispatch']({'action': -999, 'payload': {}})
 assert fsm['state']() == before, f"State changed unexpectedly"
+assert fsm['current_cycle']() == before_cycle
 print('ok')
 `.trim();
 		const out = execFileSync(pythonCmd!, ['-c', script.replace(/\n/g, '; ')], { encoding: 'utf8', timeout: 10000 });
@@ -508,13 +496,30 @@ print('ok')
 });
 
 describeExec('python codegen - builtin functions execution', async () => {
+	it('preserves initial context keys and evaluates initial values with the instance cycle', async () => {
+		const input = `stateDiagram-v2
+[*] --> Ready
+note right of Ready
++Init
+#{nullable='contains null',enabled,disabled,cycle}
+#{enabled,disabled,cycle} <= isEqual(1,1), isEqual(1,2), _currentCycle()
+end note`;
+		await generateAndSave({ input, automataName: 'InitialValues', lang: ModuleNames.Python }, 'py_initial_values');
+		const script = `
+from py_initial_values_generated import create_initial_values
+fsm = create_initial_values()
+assert fsm['context']() == {'nullable': 'contains null', 'enabled': True, 'disabled': False, 'cycle': 1}, fsm['context']()
+`;
+		execFileSync(pythonCmd!, ['-c', script], { cwd: generatedDir, timeout: 10000 });
+	});
+
 	const fnInput = `stateDiagram-v2
 	[*] --> Active: Start
 	Active --> Active: Update
 note left of Active
 	+Init
-	#{ doubled = 0 } <= mult($val, 2)
-	#{ clamped = 0 } <= if(isGreater($v, 100), 100, $v)
+	#{ doubled = 0 } <= mult($val=0, 2)
+	#{ clamped = 0 } <= if(isGreater($v=0, 100), 100, $v=0)
 end note
 `;
 	await generateAndSave(
@@ -560,7 +565,7 @@ describeExec('python codegen - define directive execution', async () => {
 note left of S
 	+Init
 	define/double(x) => mult(x, 2)
-	#{ result = 0 } <= double($n)
+	#{ result = 0 } <= double($n=0)
 end note
 `;
 	await generateAndSave(
@@ -672,6 +677,7 @@ const receiverInput = `stateDiagram-v2
 note left of Idle
 	+Init
 	subscribe/FsmSignal Trigger
+	subscribe/receiverOnly Reset
 end note
 `;
 
@@ -696,6 +702,104 @@ print('ok')
 `.trim();
 		const out = execFileSync(pythonCmd!, ['-c', script.replace(/\n/g, '; ')], { encoding: 'utf8', timeout: 10000 });
 		expect(out.trim()).toBe('ok');
+	});
+
+	it('checks eventful factories before attaching and accepts an eventless factory', () => {
+		const script = `
+from py_receiver_generated import create_event_bus, create_receiver, event_dictionary, has_state
+attached = []
+machine = create_receiver()
+def attach(listener):
+    attached.append(listener)
+    return lambda: attached.remove(listener)
+machine['on_emitted_events'] = attach
+outdated = create_receiver()
+del outdated['on_emitted_events']
+try:
+    create_event_bus('sessions', {'first': lambda: machine, 'outdated': lambda: outdated})
+except TypeError as error:
+    assert 'outdated' in str(error) and 'on_emitted_events' in str(error), error
+else:
+    raise AssertionError('Expected an incompatible eventful factory to fail')
+assert attached == []
+outdated['on_emitted_events'] = lambda listener: None
+def replay(listener):
+    listener([{'event': event_dictionary['FsmSignal'], 'meta': {}}])
+    return attach(listener)
+try:
+    create_event_bus('sessions', {
+        'first': lambda: machine, 'replays': lambda: {'on_emitted_events': replay}, 'outdated': lambda: outdated,
+    })
+except TypeError as error:
+    assert 'unsubscribe' in str(error), error
+else:
+    raise AssertionError('Expected an invalid unsubscribe function to fail')
+assert attached == []
+assert has_state(machine, 'Idle')
+try:
+    create_event_bus('invalid', {'first': lambda: machine, 'broken': lambda: {'on_emitted_events': 123}})
+except TypeError as error:
+    assert 'broken' in str(error), error
+else:
+    raise AssertionError('Expected an invalid emission hook to fail')
+assert attached == []
+bus, machines, cleanup = create_event_bus('external', {
+    'empty': lambda: {}, 'emitOnly': lambda: {'on_emitted_events': attach},
+})
+seen = []
+event = {'event': 123, 'meta': {}}
+bus.subscribe(event['event'], seen.append)
+publish, = attached
+publish([event])
+assert seen == [event]
+cleanup()
+assert attached == []
+`;
+		execFileSync(pythonCmd!, ['-c', script], { cwd: generatedDir, timeout: 10000 });
+	});
+
+	it('routes shared and receiver-only Events across independently generated modules', () => {
+		const script = `
+import py_sender_generated as sender
+import py_receiver_generated as receiver
+
+class ExternalAdapter:
+    def handle_event(self, event):
+        return [event] if event['event'] == -1 else []
+
+external_actions = []
+def external():
+    return {
+        'event_adapter': ExternalAdapter(),
+        'dispatch': external_actions.append,
+        'on_emitted_events': lambda callback: lambda: None,
+    }
+
+bus, machines, cleanup = sender.create_event_bus('independent', {
+    'sender': sender.create_sender, 'receiver': receiver.create_receiver, 'external': external,
+})
+assert 'receiverOnly' not in sender.event_dictionary
+assert sender.event_dictionary['FsmSignal'] == receiver.event_dictionary['FsmSignal']
+private_event = {'event': receiver.event_dictionary['receiverOnly'], 'meta': {}}
+seen = []
+bus.subscribe(private_event['event'], seen.append)
+machines['sender']['dispatch'](sender.create_action('Send', {}))
+assert receiver.has_state(machines['receiver'], 'Active')
+bus.dispatch(private_event)
+assert receiver.has_state(machines['receiver'], 'Idle')
+external_event = {'event': -1, 'meta': {}}
+bus.dispatch(external_event)
+assert external_actions == [external_event]
+machines['external']['event_adapter'] = None
+bus.dispatch(external_event)
+assert external_actions == [external_event]
+machines['external']['event_adapter'] = ExternalAdapter()
+cleanup()
+bus.dispatch(external_event, private_event)
+assert external_actions == [external_event]
+assert seen == [private_event, private_event]
+`;
+		execFileSync(pythonCmd!, ['-c', script], { cwd: generatedDir, timeout: 10000 });
 	});
 
 	it('dispatching FsmSignal event triggers Receiver Trigger action', () => {
@@ -765,6 +869,68 @@ print('ok')
 		expect(out.trim()).toBe('ok');
 	});
 
+	it('dispatch returns a detached snapshot of its own transition even after reentrant delivery', () => {
+		const script = `
+import py_sender_generated as sender
+machine = sender.create_sender()
+send = sender.create_action('Send', {})
+reset = sender.create_action('Reset', {})
+
+def check(result, expected):
+    assert result == {'state': sender.get_state(expected), 'context': {}}, result
+    result['context']['external'] = True
+    assert machine['context']() == {}
+
+machine['pause']()
+check(machine['dispatch'](send), 'Off')
+machine['disable'](True)
+machine['resume']()
+check(machine['dispatch'](send), 'Off')
+machine['enable']()
+check(machine['dispatch']({'action': -1, 'payload': {}}), 'Off')
+check(machine['dispatch'](send), 'On')
+check(machine['dispatch'](send), 'On')
+machine['dispatch'](reset)
+machine['on_emitted_events'](lambda events: machine['dispatch'](reset))
+check(machine['dispatch'](send), 'On')
+assert sender.has_state(machine, 'Off')
+`;
+		execFileSync(pythonCmd!, ['-c', script], { cwd: generatedDir, timeout: 10000 });
+	});
+
+	it('destroy disconnects queued Actions and bus traffic in both directions', () => {
+		const script = `
+import py_sender_generated as sender
+import py_receiver_generated as receiver
+bus, machines, cleanup = sender.create_event_bus('teardown', {
+    'sender': sender.create_sender, 'receiver': receiver.create_receiver, 'live': receiver.create_receiver,
+})
+machine = machines['sender']
+signal = sender.event_dictionary['FsmSignal']
+events = []
+batches = []
+bus.subscribe(signal, events.append)
+unsubscribe = machine['on_emitted_events'](batches.append)
+send = sender.create_action('Send', {})
+machine['pause']()
+machine['dispatch'](send)
+machine['destroy']()
+machine['resume']()
+assert sender.has_state(machine, 'Off')
+machines['receiver']['destroy']()
+bus.dispatch({'event': signal, 'meta': {}})
+assert receiver.has_state(machines['receiver'], 'Idle')
+assert receiver.has_state(machines['live'], 'Active')
+machine['event_adapter'].add_event_emitter(sender.get_state('On'), lambda transition: {'event': signal})
+machine['dispatch'](send)
+assert len(events) == 1 and not batches, (events, batches)
+unsubscribe()
+cleanup()
+cleanup()
+`;
+		execFileSync(pythonCmd!, ['-c', script], { cwd: generatedDir, timeout: 10000 });
+	});
+
 	it('starts listeners registered during delivery on the next Event', () => {
 		const script = `
 from py_receiver_generated import actions_dictionary, create_receiver, event_dictionary
@@ -793,8 +959,6 @@ from py_sender_generated import create_sender, actions_dictionary as sender_acti
 from py_receiver_generated import create_receiver, states_dictionary as recv_states, create_event_bus
 bus, autos, cleanup = create_event_bus('test', {'s': create_sender, 'r': create_receiver})
 autos['s']['dispatch']({'action': sender_actions['Send'], 'payload': {}})
-emitted = autos['s']['event_adapter'].handle_transition(autos['s']['get_context']())
-bus.dispatch(*emitted)
 assert autos['r']['state']() == recv_states['Active'], f"Expected Active, got {autos['r']['state']()}"
 print('ok')
 `.trim();
@@ -896,8 +1060,6 @@ from py_receiver_generated import create_receiver, states_dictionary as rs, crea
 bus, autos, cleanup = create_event_bus('combined', {'s': create_sender, 'r': create_receiver})
 before_r_cycle = autos['r']['current_cycle']()
 autos['s']['dispatch']({'action': sa['Send'], 'payload': {}})
-emits = autos['s']['event_adapter'].handle_transition(autos['s']['get_context']())
-bus.dispatch(*emits)
 after_r_cycle = autos['r']['current_cycle']()
 assert after_r_cycle == before_r_cycle + 1, f'Receiver cycle did not increment: {before_r_cycle} -> {after_r_cycle}'
 print('ok')
@@ -915,7 +1077,7 @@ sys.path.insert(0, r'${generatedDir}')
 from py_receiver_generated import create_receiver, states_dictionary, event_dictionary, create_event_bus
 bus, autos, cleanup = create_event_bus('test', {'r': create_receiver})
 bus.dispatch({'event': event_dictionary['FsmSignal'], 'meta': {}})
-assert autos['r']['current_cycle']() == 1, f'Expected 1 cycle, got {autos["r"]["current_cycle"]()}'
+assert autos['r']['current_cycle']() == 2, f'Expected cycle 2, got {autos["r"]["current_cycle"]()}'
 assert autos['r']['state']() == states_dictionary['Active'], f'Expected Active'
 print('ok')
 `.trim();

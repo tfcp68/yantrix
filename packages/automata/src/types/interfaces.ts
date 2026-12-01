@@ -382,10 +382,10 @@ export interface IAutomata<
 	setContext: (context: TAutomataStateContext<StateType, ContextType>) => this;
 
 	/**
-	 * Consume all Actions in the Queue and return the resulting State
-	 * Works even when Paused
-	 * When Disabled, consumed Actions don't change the internal State
-	 * Returns the final result of all consumed Actions
+	 * When enabled, consume all queued `Actions`, even while paused. Return them in `actions` and their result in `newState`.
+	 * While disabled, the `Reducer` still runs for every queued `Action`. `newState` is a preview.
+	 * The `FSM` keeps the entire queue and its installed `State` and `Context`, and emits no `Events`.
+	 * A disabled `dispatch()` returns the installed snapshot.
 	 */
 	collapseActionQueue: () => {
 		actions: TAutomataQueue<ActionType, PayloadType> | null;
@@ -396,11 +396,12 @@ export interface IAutomata<
 	clearActionQueue: () => this;
 
 	/**
-	 * Pop at most [count] Actions from the Queue and Consume them
-	 * Works even when Paused
-	 * When Disabled, consumed Actions don't change the internal State
-	 * Returns the final result of all consumed Actions
-	 * @param count Number of Actions to consume, defaults to 1
+	 * When enabled, consume up to `count` queued `Actions`, even while paused.
+	 * Return the last selected `Action` (or `null` for an empty queue) in `action` and the result in `newState`.
+	 * While disabled, the `Reducer` still runs for the first `count` queued `Actions`, or fewer if available. `newState` is a preview.
+	 * The `FSM` keeps the entire queue and its installed `State` and `Context`, and emits no `Events`.
+	 * A disabled `dispatch()` returns the installed snapshot.
+	 * @param count Maximum number of queued `Actions` to process. Defaults to 1.
 	 */
 	consumeAction: (count: number) => {
 		action: TAutomataActionPayload<ActionType, PayloadType> | null;
@@ -408,11 +409,9 @@ export interface IAutomata<
 	};
 
 	/**
-	 * Consume Action and return the new State and its context.
-	 * The Queue is Collapsed beforehand, if not Disabled
-	 * When Paused, puts an Action into the Queue instead
-	 * When Disabled, doesn't change the internal State
-	 * Returns the final result of all Actions, including the Queue
+	 * Dispatch an `Action` after replaying any queued `Actions`.
+	 * When an `FSM` is paused or disabled, `dispatch()` returns the installed `State` and `Context`.
+	 * Paused `Actions` run their `Reducers` on replay. An unpaused, disabled `FSM` discards new `Actions`.
 	 */
 	dispatch: TAutomataDispatch<StateType, ActionType, ContextType, PayloadType>;
 

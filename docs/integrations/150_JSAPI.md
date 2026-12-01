@@ -67,6 +67,9 @@ const payload = Slider.createAction('RESET', {
 slider.dispatch(payload);
 ```
 
+When an `FSM` is paused or disabled, `dispatch()` returns the installed `State` and `Context`.
+Paused `Actions` run their `Reducers` on replay. An unpaused, disabled `FSM` discards new `Actions`.
+
 ## Dictionaries
 
 Generated modules export two kinds of dictionaries both for `Actions` and `States`, that are suggested to be used as reference constants when addressing their identifiers:

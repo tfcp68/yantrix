@@ -1,6 +1,7 @@
 
 # Epoch counter (module-level, shared across all instances)
 _epoch = [1]
+_known_actions = frozenset(actions_dictionary.values())
 
 
 def get_epoch():
@@ -26,27 +27,37 @@ def has_state(instance, state_name):
 
 def <%~ it.python.snakeName %>():
     _state = [<%~ it.initialStateValue %>]
-    _context = [<%~ JSON.stringify(it.python.initialContext).replace(/null/g, 'None') %>]
+    _context = [dict.fromkeys(<%~ JSON.stringify(Object.keys(it.python.initialContext)) %>)]
     _last_action = [None]
-    _current_cycle = [0]
+    _current_cycle = [1]
     _paused = [False]
     _disabled = [False]
-    _queue = [[]]
+    _queue = []
+    _emission_listeners = {}
+    function_dictionary = _instance_functions({
+        '_currentCycle': lambda: _current_cycle[0],
+        '_currentEpoch': get_epoch,
+        '_currentStateId': lambda: _state[0],
+        '_currentActionId': lambda: _last_action[0],
+        '_currentStateName': lambda: next((name for name, value in states_dictionary.items() if value == _state[0]), None),
+        '_currentActionName': lambda: next((name for name, value in actions_dictionary.items() if value == _last_action[0]), None),
+    })
+    _context[0] = reducer[_state[0]](_context[0], {}, function_dictionary)
 <%~ include('../events/adapter/module', it) %>
     def _get_new(local_action, local_state, local_context, local_payload):
         _last_action[0] = local_action
         state_transitions = action_to_state_from_state_dict.get(local_state)
         if state_transitions is None:
-            return {'state': local_state, 'context': local_context}
+            return None
         action_move = state_transitions.get(local_action)
         if action_move is None:
-            return {'state': local_state, 'context': local_context}
+            return None
         new_state = action_move['state'][0]
-        context_with_initial = _get_default_context(local_context, local_payload)
+        context_with_initial = _get_default_context(local_context, local_payload, function_dictionary)
         if len(action_move['state']) > 1 and action_move.get('predicate') is not None:
             resolved = action_move['predicate'](context_with_initial, local_payload, function_dictionary)
             if resolved is None:
-                return {'state': local_state, 'context': local_context}
+                return None
             new_state = resolved
         new_context_func = reducer.get(new_state)
         if not callable(new_context_func):
@@ -56,31 +67,59 @@ def <%~ it.python.snakeName %>():
             'context': new_context_func(context_with_initial, local_payload, function_dictionary),
         }
 
-    def _run_dispatch(action_payload):
+    def _reduce_action(previous, action_payload):
         action = action_payload.get('action')
         payload = action_payload.get('payload')
-        if not action or payload is None:
-            return {'state': _state[0], 'context': _context[0]}
-        if _state[0] not in action_to_state_from_state_dict:
+        if action is None or payload is None:
+            return None
+        state = previous['state']
+        if state not in action_to_state_from_state_dict:
             raise Exception('Invalid state, maybe machine isn\'t running.')
-        if action not in action_to_state_from_state_dict[_state[0]]:
-            return {'state': _state[0], 'context': _context[0]}
-        local_ctx = _get_new(action, _state[0], _context[0], payload or {})
+        if action not in action_to_state_from_state_dict[state]:
+            return None
+        local_ctx = _get_new(action, state, previous['context'], payload)
+        if local_ctx is None:
+            return None
         bypass_action = <%~ it.python.byPassActionValue + '\n' %>        while local_ctx['state'] in bypassed_states:
-            local_ctx = _get_new(bypass_action, local_ctx['state'], local_ctx['context'], {})
-        _state[0] = local_ctx['state']
-        _context[0] = local_ctx['context']
-        _current_cycle[0] += 1
+            bypassed = _get_new(bypass_action, local_ctx['state'], local_ctx['context'], {})
+            if bypassed is None:
+                break
+            local_ctx = bypassed
         _epoch[0] += 1
         return local_ctx
 
+    def _commit(actions, count_dispatch):
+        snapshot = {'state': _state[0], 'context': _context[0]}
+        transitions = []
+        for action in actions:
+            next_snapshot = _reduce_action(snapshot, action)
+            if next_snapshot is not None:
+                transitions.append(next_snapshot)
+                snapshot = next_snapshot
+        _state[0], _context[0] = snapshot['state'], snapshot['context']
+        _queue.clear()
+        if count_dispatch:
+            _current_cycle[0] += 1
+        committed = get_context()
+        if event_adapter is not None:
+            events = [event for transition in transitions for event in event_adapter.handle_transition(transition)]
+            if events:
+                for listener in list(_emission_listeners):
+                    listener(events)
+        return committed
+
     def dispatch(action_payload):
-        if _disabled[0]:
-            return {'state': _state[0], 'context': _context[0]}
+        if action_payload.get('action') not in _known_actions:
+            return get_context()
         if _paused[0]:
-            _queue[0].append(action_payload)
-            return {'state': _state[0], 'context': _context[0]}
-        return _run_dispatch(action_payload)
+            _queue.append(action_payload)
+        elif not _disabled[0]:
+            return _commit([*_queue, action_payload], True)
+        return get_context()
+
+    def on_emitted_events(listener):
+        _emission_listeners[listener] = None
+        return lambda: _emission_listeners.pop(listener, None)
 
     def get_context():
         return {'state': _state[0], 'context': dict(_context[0])}
@@ -90,10 +129,8 @@ def <%~ it.python.snakeName %>():
 
     def resume():
         _paused[0] = False
-        queued = list(_queue[0])
-        _queue[0].clear()
-        for ap in queued:
-            _run_dispatch(ap)
+        if not _disabled[0] and _queue:
+            _commit(list(_queue), False)
 
     def enable():
         _disabled[0] = False
@@ -101,10 +138,13 @@ def <%~ it.python.snakeName %>():
     def disable(clear_queue=False):
         _disabled[0] = True
         if clear_queue:
-            _queue[0].clear()
+            _queue.clear()
 
     def destroy():
-        _queue[0].clear()
+        _queue.clear()
+        _emission_listeners.clear()
+        if event_adapter is not None:
+            event_adapter._clear()
 
     return {
         'state': lambda: _state[0],
@@ -112,6 +152,7 @@ def <%~ it.python.snakeName %>():
         'last_action': lambda: _last_action[0],
         'current_cycle': lambda: _current_cycle[0],
         'event_adapter': event_adapter,
+        'on_emitted_events': on_emitted_events,
         'dispatch': dispatch,
         'get_context': get_context,
         'pause': pause,

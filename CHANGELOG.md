@@ -54,6 +54,30 @@
 
 ### Breaking changes in 0.6.0
 
+Standalone `FSMs` (pure JavaScript, pure TypeScript, Python) publish their own `Events` for each committed transition.
+Remove code that forwards `handleTransition()` results to an `Event Bus`, or each `Event` is delivered twice.
+`createEventBus` requires every factory with an `Event Adapter` or an emission hook to provide `onEmittedEvents(listener)`
+(`on_emitted_events(listener)` in Python) that returns an unsubscribe function. Regenerate all `FSMs` that share an
+`Event Bus` together.
+
+The initial `Reducer` runs at construction with an empty payload. Give payload reads in it a default, for example
+`$value = 0`.
+
+In pure JavaScript and pure TypeScript, `FSMs` loaded in one realm share `Event` IDs by name. When two names have the
+same generated hash, the runtime ID depends on load order and can differ from the value in the generated file.
+
+`destroy()` also disconnects the `FSM`'s emission listeners and clears its `Event Adapter`.
+
+Python lifecycle functions such as `_currentCycle()` resolve against each `FSM` instance.
+
+In pure JavaScript, pure TypeScript, and Python, a new `FSM` runs its initial `Reducer` once at cycle 1.
+Construction publishes no `Events`.
+`disable()` preserves queued `Actions` and `disable(true)` (`disable(True)` in Python) discards them.
+Calling `resume()` while disabled preserves the queue. After `enable()`, the next `resume()` or unpaused dispatch replays it.
+
+When an `FSM` is paused or disabled, `dispatch()` returns the installed `State` and `Context`.
+Paused `Actions` run their `Reducers` on replay. An unpaused, disabled `FSM` discards new `Actions`.
+
 `setAttr` and `unsetAttr` return a copy and leave their input unchanged. `unsetAttr` returns the updated object instead of `true`.
 
 Regenerating a 0.5.x diagram changes how `[*]` transitions work. `States` without outgoing transitions now accept

@@ -58,7 +58,7 @@ fsm = create_traffic_light()
 
 fsm['state']()           # current state id (int)
 fsm['last_action']()     # last dispatched action id, or None
-fsm['current_cycle']()   # dispatch count (int)
+fsm['current_cycle']()   # current cycle (int)
 fsm['event_adapter']     # _EventAdapter instance (or None if no events in diagram)
 
 fsm['get_context']()     # {'state': int, 'context': dict}
@@ -72,13 +72,25 @@ fsm['dispatch']({
 
 ### Lifecycle
 
+A new `FSM` runs its initial `Reducer` once at cycle 1. Construction publishes no `Events`.
+`disable()` preserves queued `Actions` and `disable(True)` discards them. Calling `resume()` while disabled preserves the queue.
+After `enable()`, the next `resume()` or unpaused dispatch replays it.
+
+When an `FSM` is paused or disabled, `dispatch()` returns the installed `State` and `Context`.
+Paused `Actions` run their `Reducers` on replay. An unpaused, disabled `FSM` discards new `Actions`.
+
+The cycle starts at 1. An enabled, unpaused dispatch of a declared `Action` advances it once, even when the `Action`
+has no transition. Replaying a queue through `resume()` leaves the cycle unchanged.
+
 ```python
 fsm['pause']()           # queues future dispatches
-fsm['resume']()          # flushes queue, resumes normal operation
-fsm['disable']()         # drops dispatches silently
+fsm['resume']()          # replays the queue when enabled
+fsm['disable']()         # preserves the queue
 fsm['enable']()          # re-enables dispatch processing
-fsm['destroy']()         # clears internal queue
+fsm['destroy']()
 ```
+
+`destroy()` clears this `FSM`'s queued `Actions`, disconnects its emission listeners, and removes all listeners and emitters from its `Event Adapter`.
 
 ---
 
@@ -87,6 +99,10 @@ fsm['destroy']()         # clears internal queue
 Multiple `FSMs` can share an `Event Bus` for reactive wiring. Each factory that uses
 `subscribe/` or `emit/` notes in its diagram will have a wired `event_adapter` in its
 instance dict. `create_event_bus()` connects those `FSMs` to a shared `_EventBus`.
+
+After an `Action` commits a transition, the `Event Adapter` builds its outgoing `Events` from the committed `State`
+and `Context`. This includes explicit self-transitions. Queued `Actions` publish when they are replayed.
+Call `cleanup()` to disconnect the `FSMs` from the `Event Bus`.
 
 ```python
 from automata_a_generated import create_automata_a, create_event_bus, event_dictionary

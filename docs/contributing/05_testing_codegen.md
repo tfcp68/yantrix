@@ -170,11 +170,11 @@ describe("pure-javascript codegen - execution", async () => {
 | Initial state    | `fsm.state === statesDictionary.X`           |
 | State transition | dispatch, then check `fsm.state`             |
 | `lastAction`     | `null` initially, set after dispatch         |
-| `currentCycle`   | starts 0, increments per successful dispatch |
+| `currentCycle`   | starts at 1 and advances once per enabled, unpaused dispatch of a declared `Action`, even when the `Action` has no transition |
 | Context update   | `fsm.getContext().context.field`             |
 | Unknown action   | state unchanged, cycle unchanged             |
-| Pause / resume   | queued dispatch fires after `resume()`       |
-| Disable / enable | disabled machine ignores dispatches          |
+| Pause / resume   | replay through `resume()` leaves the cycle unchanged |
+| Disable / enable | disabled `FSM` preserves its queue unless explicitly cleared |
 
 ### Forks
 
@@ -312,7 +312,7 @@ print('ok')
 | `fsm['state']()`                       | `int`  | Current state hash                      |
 | `fsm['dispatch'](ap)`                  | —      | `ap = {'action': int, 'payload': dict}` |
 | `fsm['get_context']()`                 | `dict` | `{'state': int, 'context': dict}`       |
-| `fsm['current_cycle']()`               | `int`  | Dispatch count                          |
+| `fsm['current_cycle']()`               | `int`  | Current cycle                           |
 | `fsm['pause']()` / `fsm['resume']()`   | —      | Queue control                           |
 | `fsm['disable']()` / `fsm['enable']()` | —      | Enable/disable                          |
 
