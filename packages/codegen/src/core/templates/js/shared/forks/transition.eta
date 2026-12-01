@@ -1,16 +1,11 @@
-<%
-const transition = it.transition;
-const condNames = transition.conditions.map((_, condIndex) => `cond${condIndex + 1}`);
-%>
-const state<%~ it.transitionIndex + 1 %> = (function(){
-<% for (let condIndex = 0; condIndex < transition.conditions.length; condIndex++) { %>
-  const cond<%~ condIndex + 1 %> = <%~ transition.conditions[condIndex] %>;
+<% for (const branch of it.branches) { %>
+<% if ('transitionStateId' in branch) { %>
+<%~ it.indent %>return <%~ branch.transitionStateId ?? 'null' %>;
+<% } else if (branch.condition === true) { %>
+<%~ include('transition', { branches: branch.branches, indent: it.indent }) %>
+<% } else { %>
+<%~ it.indent %>if ((<%~ branch.condition %>) === true) {
+<%~ include('transition', { branches: branch.branches, indent: it.indent + '  ' }) %>
+<%~ it.indent %>}
 <% } %>
-  if(<%~ condNames.map((name) => `${name} === true`).join(' && ') %>) {
-    return <%~ transition.transitionStateId %>;
-  }
-  else return undefined;
-})();
-if(state<%~ it.transitionIndex + 1 %>) return state<%~ it.transitionIndex + 1 %>;
-
-
+<% } %>

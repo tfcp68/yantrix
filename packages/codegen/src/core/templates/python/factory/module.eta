@@ -58,13 +58,14 @@ def <%~ it.python.snakeName %>():
         action_move = state_transitions.get(local_action)
         if action_move is None:
             return None
-        new_state = action_move['state'][0]
         context_with_initial = _get_default_context(local_context, local_payload, function_dictionary)
-        if len(action_move['state']) > 1 and action_move.get('predicate') is not None:
+        if action_move.get('predicate') is not None:
             resolved = action_move['predicate'](context_with_initial, local_payload, function_dictionary)
             if resolved is None:
                 return None
             new_state = resolved
+        else:
+            new_state = action_move['state'][0]
         if bypass_steps == _MAX_BYPASS_STEPS:
             raise RuntimeError(f"Bypass limit of {_MAX_BYPASS_STEPS} automatic transitions exceeded at state {_state_names[local_state]}")
         new_context_func = reducer.get(new_state)

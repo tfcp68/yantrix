@@ -264,10 +264,10 @@ function markChoicesInTransitions(
 		fromChoices.pop();
 		const { choice, from } = fromChoice;
 		const toChoice = transitions[choice];
+		delete transitions[from]?.[choice];
 		if (!toChoice)
 			continue;
 
-		delete transitions[from]?.[choice];
 		const toChoiceKeys = Object.keys(toChoice);
 		for (let i = 0; i < toChoiceKeys.length; i++) {
 			const to = toChoiceKeys[i];
@@ -438,6 +438,10 @@ function checkValidStates(states: TDiagramStatesArray) {
 	this structure binds action paths with the exact state that the automata should transition to,
 	when every single segment in the chain resolves to TRUE
 */
+function isDefaultBranch(edge: TActionWithParams): boolean {
+	return edge.internal ?? isValidInternalId(edge.id);
+}
+
 function createActionChains(structure: TStateDiagramStructure): TDiagramActionChains {
 	const outgoing = new Map<string, TActionWithParams[]>();
 	const actionParams = new Map<string, string | null>();
@@ -452,9 +456,7 @@ function createActionChains(structure: TStateDiagramStructure): TDiagramActionCh
 	// instead so shared destinations and nested choices keep their local precedence.
 	for (const [source, edges] of outgoing) {
 		if (choices.has(source)) {
-			edges.sort((a, b) =>
-				Number(a.internal ?? isValidInternalId(a.id)) - Number(b.internal ?? isValidInternalId(b.id)),
-			);
+			edges.sort((a, b) => Number(isDefaultBranch(a)) - Number(isDefaultBranch(b)));
 		} else {
 			// Keep the existing precedence of guarded actions outside a choice.
 			edges.sort((a, b) => compareActionChains(a.guard ? [a.guard] : [], b.guard ? [b.guard] : []));
@@ -466,11 +468,17 @@ function createActionChains(structure: TStateDiagramStructure): TDiagramActionCh
 			result.push({ chain, state });
 			return;
 		}
-		for (const edge of outgoing.get(state) ?? []) {
+		const edges = outgoing.get(state) ?? [];
+		for (const edge of edges) {
 			const condition = edge.predicate && edge.params ? `${edge.id}(${edge.params})` : edge.id;
 			const path = [...chain, condition];
 			if (edge.guard) path.push(edge.guard);
 			collectPaths(edge.to, path, result);
+		}
+		// Once a branch selects this choice, an inner miss ends the dispatch.
+		// Keep an empty choice reachable even when it has no destination paths.
+		if (!edges.length || (chain.length && !edges.some(isDefaultBranch))) {
+			result.push({ chain, state: null });
 		}
 	}
 
