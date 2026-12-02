@@ -1,9 +1,11 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { ModuleNames } from '@yantrix/codegen';
 import { assert, beforeEach, describe, expect, it } from 'vitest';
-import { runGuideConsumer } from './fixtures/guideDiagrams';
+import { checkConsumerTypes } from './fixtures/guideDiagrams';
 import { generateAndSave, generateAndSaveFiles } from './fixtures/utils.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -152,78 +154,87 @@ describe('pure-typescript codegen - .d.ts declarations', async () => {
 		'pts_dts',
 	);
 
-	it('generates a .d.ts file', () => {
-		const dtsPath = path.join(generatedDir, 'pts_dts', 'TrafficLightDTS.d.ts');
-		expect(fs.existsSync(dtsPath)).toBe(true);
-	});
-
-	it('.d.ts exports statesDictionary', () => {
-		const dts = fs.readFileSync(path.join(generatedDir, 'pts_dts', 'TrafficLightDTS.d.ts'), 'utf8');
-		expect(dts).toContain('export declare const statesDictionary');
-	});
-
-	it('.d.ts exports actionsDictionary', () => {
-		const dts = fs.readFileSync(path.join(generatedDir, 'pts_dts', 'TrafficLightDTS.d.ts'), 'utf8');
-		expect(dts).toContain('export declare const actionsDictionary');
-	});
-
-	it('.d.ts exports factory function', () => {
-		const dts = fs.readFileSync(path.join(generatedDir, 'pts_dts', 'TrafficLightDTS.d.ts'), 'utf8');
-		expect(dts).toContain('export declare function createTrafficLightDTS');
-	});
-
-	it('.d.ts exports instance type', () => {
-		const dts = fs.readFileSync(path.join(generatedDir, 'pts_dts', 'TrafficLightDTS.d.ts'), 'utf8');
-		expect(dts).toContain('TTrafficLightDTSInstance');
-	});
-
-	it('.d.ts has default export', () => {
-		const dts = fs.readFileSync(path.join(generatedDir, 'pts_dts', 'TrafficLightDTS.d.ts'), 'utf8');
-		expect(dts).toContain('export default');
-	});
-
-	it('.d.ts exports helper functions', () => {
-		const dts = fs.readFileSync(path.join(generatedDir, 'pts_dts', 'TrafficLightDTS.d.ts'), 'utf8');
-		expect(dts).toContain('export declare function getState');
-		expect(dts).toContain('export declare function getAction');
-		expect(dts).toContain('export declare function createAction');
-		expect(dts).toContain('export declare function hasState');
-	});
-
-	it('.d.ts exports createEventBus', () => {
-		const dts = fs.readFileSync(path.join(generatedDir, 'pts_dts', 'TrafficLightDTS.d.ts'), 'utf8');
-		expect(dts).toContain('export declare function createEventBus');
-	});
-
-	it('types emitted events and the unsubscribe callback in a strict consumer', async () => {
-		const consumer = path.join(generatedDir, 'pts_dts', 'emissions.ts');
+	it('compiles a strict consumer and executes its imports from the machine and runtime entry points', async () => {
+		await generateAndSave(
+			{ input: trafficInput, automataName: 'TrafficLightDTS', lang: ModuleNames.PureTypeScript },
+			'pts_standalone',
+		);
+		const consumer = path.join(generatedDir, 'pts_dts', 'consumer.ts');
 		fs.writeFileSync(consumer, `
-import { expectTypeOf } from 'vitest';
-import { createEventBus, createTrafficLightDTS } from './TrafficLightDTS.js';
+import assert from 'node:assert/strict';
+import createDefault, {
+	actionsDictionary, actionsMap, createAction, createEventBus, createTrafficLightDTS,
+	createTrafficLightDTSEventAdapter, eventDictionary, functionDictionary, getAction, getEpoch,
+	getState, hasState, statesDictionary, statesMap,
+} from './TrafficLightDTS.js';
+import type { TActionsTrafficLightDTS, TActionId, TStateId, TTrafficLightDTSInstance } from './TrafficLightDTS.js';
+import * as machineModule from './TrafficLightDTS.js';
+import * as standalone from '../pts_standalone_generated.js';
+import { builtInFunctions, createEventAdapter, createFunctionRegistry } from './TrafficLightDTS.runtime.js';
 
-const machine = createTrafficLightDTS();
+const machine: TTrafficLightDTSInstance = createTrafficLightDTS();
+assert.equal(createDefault, createTrafficLightDTS);
+assert.deepEqual(Object.keys(machineModule).sort(), Object.keys(standalone).sort());
+assert.equal(typeof (standalone.createTrafficLightDTS() satisfies standalone.TTrafficLightDTSInstance).state, 'number');
+assert.equal(hasState(machine, statesMap.Off satisfies 'Off'), true);
+assert.equal(getState('Red') satisfies typeof statesDictionary.Red, statesDictionary.Red);
+assert.equal(getAction('Switch') satisfies typeof actionsDictionary.Switch, actionsDictionary.Switch);
+assert.equal(getState('missing'), undefined);
+assert.equal(getAction('missing'), undefined);
+assert.deepEqual(createAction('missing', {}), { action: undefined, payload: {} });
+assert.equal('createEventAdapter' in machineModule, false);
+assert.equal('createFunctionRegistry' in standalone, false);
+const switchAction = createAction(actionsMap.Switch satisfies TActionsTrafficLightDTS, {});
+assert.equal(machine.dispatch(switchAction).state, statesDictionary.Red);
+assert.ok(getEpoch() > 0);
+assert.deepEqual(eventDictionary, {});
+
+functionDictionary.register('double', (n: number) => 2 * n);
+functionDictionary.register({ shout: (s: string) => s.toUpperCase() });
+assert.equal(functionDictionary.get('double')?.(3), 6);
+assert.equal(functionDictionary.call('shout', 'go'), 'GO');
+const registry = createFunctionRegistry(builtInFunctions);
+assert.equal(registry.has('double'), false);
+assert.equal(registry.call('inc', 2), 3);
+const event = { event: 42, meta: {} };
+const adapter = createEventAdapter();
+adapter.addEventEmitter(statesDictionary.Red, () => event);
+assert.deepEqual(adapter.handleTransition(machine.getContext()), [event]);
+const wired = createTrafficLightDTSEventAdapter(machine);
+wired.addEventListener(42, () => switchAction);
+assert.deepEqual(wired.handleEvent(event), [switchAction]);
+
 const unsubscribe = machine.onEmittedEvents(events => {
-	expectTypeOf(events).toEqualTypeOf<Array<{ event: number; meta: Record<string, unknown> | null }>>();
+	events satisfies Array<{ event: number; meta: Record<string, unknown> | null }>;
 });
-expectTypeOf(unsubscribe).toEqualTypeOf<() => void>();
-unsubscribe();
+(unsubscribe satisfies () => void)();
 const [, machines, cleanup] = createEventBus('mixed', {
 	machine: createTrafficLightDTS,
 	emitOnly: () => ({ onEmittedEvents: machine.onEmittedEvents }),
 	idle: () => ({ name: 'idle' }),
 	withoutAdapter: () => ({ eventAdapter: null }),
 });
-expectTypeOf(machines.machine).toEqualTypeOf<typeof machine>();
-expectTypeOf(machines.idle.name).toEqualTypeOf<string>();
+machines.machine satisfies TTrafficLightDTSInstance;
+machines.idle.name satisfies string;
 cleanup();
-export function checkInvalidFactory() {
+
+export function checkInvalidTypes(dynamicNumber: number) {
+	// @ts-expect-error A state ID belongs to this diagram's numeric literal union.
+	dynamicNumber satisfies TStateId;
+	// @ts-expect-error An action ID belongs to this diagram's numeric literal union.
+	dynamicNumber satisfies TActionId;
+	// @ts-expect-error The generic adapter factory lives in the runtime.
+	machineModule.createEventAdapter();
+	// @ts-expect-error The registry constructor is private in standalone output.
+	standalone.createFunctionRegistry({});
 	// @ts-expect-error A machine with an adapter must implement the emission subscription.
 	createEventBus('invalid', { invalid: () => ({ eventAdapter: machine.eventAdapter, dispatch: machine.dispatch }) });
 	// @ts-expect-error An emit-only subscription must also return an unsubscribe function.
 	createEventBus('invalid', { invalid: () => ({ onEmittedEvents: () => undefined }) });
 }
 `);
-		await runGuideConsumer(consumer);
+		checkConsumerTypes([consumer], consumer, true);
+		execFileSync(process.execPath, [path.join(path.dirname(consumer), 'consumer.js')]);
 	}, 30000);
 });
 

@@ -91,13 +91,12 @@ export async function generateAndSave(options: TGenerateAutomataParams, fileName
 		eventBusOrder: options.eventBusOrder,
 	};
 
-	const automata = await generateAutomataFromStateDiagram(stateDiagram, codegenOptions);
-	saveFile(fileName, automata, ext);
-
 	if (options.lang === ModuleNames.PureTypeScript) {
-		const files = await generateAutomataFiles(stateDiagram, codegenOptions);
-		const dts = files[`${options.automataName}.d.ts`];
-		if (dts != null) saveFile(fileName, dts, 'd.ts');
+		const files = await generateAutomataFiles(stateDiagram, { ...codegenOptions, layout: 'standalone' });
+		saveFile(fileName, files[`${options.automataName}.js`]!, ext);
+		saveFile(fileName, files[`${options.automataName}.d.ts`]!, 'd.ts');
+	} else {
+		saveFile(fileName, await generateAutomataFromStateDiagram(stateDiagram, codegenOptions), ext);
 	}
 }
 
@@ -116,15 +115,10 @@ export async function generateAndSaveFiles(options: TGenerateAutomataParams, fil
 	const dir = path.resolve(pathSave, 'generated', fileName);
 	if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 
-	let entryPath = '';
 	for (const [relName, content] of Object.entries(files)) {
-		const outPath = path.join(dir, relName);
-		fs.writeFileSync(outPath, content);
-		if (!entryPath && !relName.startsWith('runtime')) {
-			entryPath = outPath;
-		}
+		fs.writeFileSync(path.join(dir, relName), content);
 	}
-	return entryPath;
+	return path.join(dir, `${options.automataName}.${langToExt[options.lang]}`);
 }
 
 export function mapFromObjectToString(a: Record<string, unknown>, startSymbol: string = '') {

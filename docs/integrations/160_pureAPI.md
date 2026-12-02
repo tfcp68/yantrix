@@ -4,170 +4,170 @@ title: Pure Dialects API
 
 # Pure Dialects API
 
-This page covers the generated API for `pure-javascript` and `pure-typescript` dialects.
-These dialects emit self-contained output with no `@yantrix/core` or `@yantrix/automata` import in the generated file.
-The `javascript` and `typescript` class-based API is documented in [Javascript API](150_JSAPI.html).
-The `python` dialect API is documented in [Python API](170_pythonAPI.html).
+`pure-javascript` and `pure-typescript` generate ES modules that run without Yantrix packages. Pure TypeScript adds declarations for TypeScript consumers. For the class-based dialects, see the [JavaScript API](150_JSAPI.html). Python has its own [API guide](170_pythonAPI.html).
 
-## Behavioral parity
+Parity with class-based TypeScript applies to the observable behavior of the generated `FSM`. Given the same diagram and sequence of `Actions` and `Events`, the committed `State`, local `Context`, and emitted `Events` should agree across all three targets.
 
-Parity with class-based TypeScript applies to the observable behavior of the generated `FSM`.
-Given the same diagram and the same sequence of `Actions` and `Events`, the committed `State`, local `Context`, and emitted `Events` should agree across all three targets.
+## Generate a machine
 
----
+Save this diagram as `TrafficLight.mermaid`. A `tick` event triggers the `Switch` action. Each transition to `Green` increments `visits` and emits `changed`.
 
-## `generateAutomataFiles`
+```mermaid
+stateDiagram-v2
+    [*] --> Red
+    Red --> Green: Switch
+    Green --> Red: Switch
+    note right of Red
+        +Init
+        subscribe/tick Switch
+    end note
+    note right of Green
+        #{visits = 0} <= inc(#visits = 0)
+        emit/changed
+    end note
+```
 
-Multi-file dialects (`pure-javascript`, `pure-typescript`) require `generateAutomataFiles` instead of `generateAutomataFromStateDiagram`, because they emit more than one file.
+In a Node project with `"type": "module"`, install `@yantrix/codegen` and `@yantrix/mermaid-parser` for generation. The following `generate.mjs` demonstrates both output APIs. Run `node generate.mjs pure-javascript` or `node generate.mjs pure-typescript` in the diagram's directory.
 
-```typescript
-import { generateAutomataFiles } from '@yantrix/codegen';
+```js [generate.mjs]
+import { readFile, writeFile } from 'node:fs/promises';
+import { generateAutomataFiles, generateAutomataFromStateDiagram } from '@yantrix/codegen';
+import { createStateDiagram, parseStateDiagram } from '@yantrix/mermaid-parser';
 
-const files: Record<string, string> = await generateAutomataFiles(diagram, {
-  outLang: 'pure-javascript',
+const source = await readFile('TrafficLight.mermaid', 'utf8');
+const diagram = await createStateDiagram(await parseStateDiagram(source));
+const options = {
   className: 'TrafficLight',
-});
+  outLang: process.argv[2] ?? 'pure-typescript',
+  functionFilePath: process.argv[3],
+};
 
-// files = {
-//   'TrafficLight.js': '...',   // automata + runtime, single self-contained file
-// }
+const standalone = await generateAutomataFromStateDiagram(diagram, options);
+await writeFile('standalone.js', standalone);
+
+const files = await generateAutomataFiles(diagram, options);
+for (const [filename, contents] of Object.entries(files)) {
+  await writeFile(filename, contents);
+}
 ```
 
-For `pure-typescript`:
+| Entry point | Pure JavaScript output | Pure TypeScript output |
+| --- | --- | --- |
+| `generateAutomataFromStateDiagram` | One JavaScript string with the runtime inline | Same JavaScript string |
+| `generateAutomataFiles` (default layout) | `TrafficLight.js`, `TrafficLight.runtime.js` | The same two modules plus `TrafficLight.d.ts` and `TrafficLight.runtime.d.ts` |
+| `generateAutomataFiles` with `layout: 'standalone'` | Standalone `TrafficLight.js` | Standalone `TrafficLight.js` and `TrafficLight.d.ts` |
+| CLI with `-c TrafficLight -o custom.js` | Standalone `custom.js` | Standalone `custom.js` and `custom.d.ts`, exporting the `createTrafficLight` factory |
 
-```typescript
-const files = await generateAutomataFiles(diagram, {
-  outLang: 'pure-typescript',
-  className: 'Counter',
-});
+Keep the machine and its runtime together. Machines with distinct class names can share one output directory. In multi-file output, import `builtInFunctions`, `createFunctionRegistry` and `createEventAdapter` from `./TrafficLight.runtime.js`. The machine module exports the configured `functionDictionary` and its own `createTrafficLightEventAdapter()` factory in both layouts.
 
-// files = {
-//   'Counter.js':   '...',  // runtime + automata logic
-//   'Counter.d.ts': '...',  // TypeScript declarations
-// }
+### Inject a function
+
+Without a function file, codegen includes the built-ins used by the diagram and their dependencies (`inc` uses `add`). Supplying a function file includes the full built-in set. To try it, replace the contents of the `Green` note with this block:
+
+```text [green-note]
+inject/double
+#{visits = 0} <= double(inc(#visits = 0))
+emit/changed
 ```
 
-Single-file output (all other dialects) can still use `generateAutomataFromStateDiagram`, which returns a `string`.
+Save this module as `custom.js` and run `node generate.mjs pure-typescript ./custom.js`.
 
----
-
-## Pure JavaScript / Pure TypeScript
-
-### Module exports
-
-Every generated file exports the following at module level:
-
-```javascript
-// Numeric id lookup
-export const statesDictionary: Record<string, number>
-export const actionsDictionary: Record<string, number>
-export const eventDictionary: Record<string, number>
-
-// Reverse (id -> name) maps
-export const statesMap: Record<string, string>
-export const actionsMap: Record<string, string>
-
-// Function registry (Map-based, no class dependency)
-export const functionDictionary: { get, register, call, has }
-
-// Helpers
-export function getState(name: string): number
-export function getAction(name: string): number
-export function createAction(name: string, payload: object | null): { action: number; payload: object | null }
-export function hasState(instance: TFSMInstance, name: string): boolean
-
-// Event bus factory
-export function createEventBus(id: string, fsms: Record<string, () => TFSMInstance>):
-  [TEventBus, Record<string, TFSMInstance>, () => void]
-
-// Per-automata event adapter factory (pre-wired with the diagram's listeners/emitters)
-export function create<ClassName>EventAdapter(): TEventAdapter
+```js [custom.js]
+export const double = value => value * 2;
 ```
 
-The factory function is also the default export:
+The generated machine imports the supplied path as an ES module in both layouts. Ship `custom.js` alongside the machine for this relative path. The function is available through `functionDictionary.get('double')` and to diagram expressions.
 
-```javascript
-export default createClassName;
-export function createClassName(): TFSMInstance
+## Factory and dictionaries
+
+Import `createTrafficLight` as a named or default export. Each call creates an independent machine. `statesDictionary`, `actionsDictionary`, and `eventDictionary` map names to numeric IDs. `statesMap` and `actionsMap` map names to themselves, for example `statesMap.Green === 'Green'`. `getEpoch()` reads the transition counter shared by instances from that machine module.
+
+```js [dispatch.js]
+import assert from 'node:assert/strict';
+import createTrafficLight, { actionsMap, createAction, getEpoch, getState, hasState, statesMap } from './TrafficLight.js';
+
+const light = createTrafficLight();
+const before = getEpoch();
+const snapshot = light.dispatch(createAction(actionsMap.Switch, {}));
+assert.equal(snapshot.state, getState(statesMap.Green));
+assert.equal(hasState(light, 'Green'), true);
+assert.equal(getEpoch(), before + 1);
 ```
 
-### Factory instance (`TFSMInstance`)
-
-The factory returns a plain closure object (not a class instance):
-
-```javascript
-import { createTrafficLight, statesDictionary, actionsDictionary } from './TrafficLight.js';
-
-const fsm = createTrafficLight();
-
-fsm.state          // current state id (number, read-only)
-fsm.lastAction     // last dispatched action id, or null
-fsm.currentCycle   // current cycle (number)
-
-fsm.getContext()   // { state: number, context: Record<string, unknown> }
-fsm.dispatch({ action: actionsDictionary.Switch, payload: {} })
-   // returns { state, context }; updates fsm.state
-```
+`dispatch()` and `getContext()` return `{ state, context }`. The instance also exposes `state`, `context`, `lastAction`, and `currentCycle`. `getAction(name)` looks up an action ID and `createAction(name, payload)` pairs it with a payload.
 
 ### Lifecycle
 
-A new `FSM` runs its initial `Reducer` once at cycle 1. Construction publishes no `Events`.
-`disable()` preserves queued `Actions` and `disable(true)` discards them. Calling `resume()` while disabled preserves the queue.
-After `enable()`, the next `resume()` or unpaused dispatch replays it.
+A new machine runs its initial `Reducer` once at cycle 1. Construction publishes no `Events`. `pause()` queues actions. `disable()` preserves queued actions and an unpaused, disabled machine discards new ones. After `enable()`, the next `resume()` or unpaused dispatch replays the queue. `disable(true)` clears it.
 
-When an `FSM` is paused or disabled, `dispatch()` returns the installed `State` and `Context`.
-Paused `Actions` run their `Reducers` on replay. An unpaused, disabled `FSM` discards new `Actions`.
+```js [lifecycle.js]
+import assert from 'node:assert/strict';
+import { createAction, createTrafficLight, statesDictionary } from './TrafficLight.js';
 
-The cycle starts at 1. An enabled, unpaused dispatch of a declared `Action` advances it once, even when the `Action`
-has no transition. Replaying a queue through `resume()` leaves the cycle unchanged.
+const light = createTrafficLight();
+const next = createAction('Switch', {});
+light.pause().dispatch(next);
+light.disable().resume();
+assert.equal(light.state, statesDictionary.Red);
+light.enable().resume();
+assert.equal(light.state, statesDictionary.Green);
 
-```javascript
-fsm.pause()        // queues future dispatches instead of processing them
-fsm.resume()       // replays the queue when enabled
-fsm.disable()      // preserves the queue
-fsm.enable()       // re-enables dispatch processing
-fsm.destroy()
+light.pause().dispatch(next);
+light.disable(true).enable().resume();
+assert.equal(light.state, statesDictionary.Green);
 ```
 
-`destroy()` clears this `FSM`'s queued `Actions`, disconnects its emission listeners, and removes all listeners and emitters from its `Event Adapter`.
+An enabled, unpaused dispatch of a declared action advances `currentCycle` once, even if the state has no transition for that action. Queue replay through `resume()` leaves the cycle unchanged. `destroy()` clears that instance's queue and emission subscriptions and removes the listeners and emitters registered on its adapter.
 
-### `Event Adapter`
+### Events and adapters
 
-Each `FSM` has its own `Event Adapter`, built by `create<ClassName>EventAdapter()` from the subscriptions and emissions
-declared in the diagram. After an `Action` commits a transition, the `Event Adapter` builds its outgoing `Events` from
-the committed `State` and `Context`. This includes explicit self-transitions. Queued `Actions` publish when they are
-replayed. Call `cleanup()` to disconnect the `FSMs` from the `Event Bus`.
+Pass `createEventBus()` a record of named factories. It constructs one instance per entry and returns `[bus, instances, cleanup]`. Each instance has its own `eventAdapter`, preconfigured with its diagram's subscriptions and emissions. `addEventEmitter(stateId, callback)` passes the callback **one transition entry** containing `state`, `context`, `action` and `cycle`. Return an `{ event, meta }` object to publish it. Emissions run after commit, including explicit self-transitions and queued transitions when replayed.
 
-Independently generated machines loaded in the same JavaScript realm share an ID for each `Event` name.
-Use the exporting module's `eventDictionary` to dispatch an `Event`.
-When two `Event` names have the same generated hash, the IDs assigned to them depend on module load order.
-When persisting `Events` from `getEventStack()` or sending them to another process, store or transmit their names.
-Resolve each name against the destination's `eventDictionary` before dispatch.
+```js [events.js]
+import assert from 'node:assert/strict';
+import { createEventBus, createTrafficLight, eventDictionary, statesDictionary } from './TrafficLight.js';
 
-```javascript
-import { createReceiver, eventDictionary as receiverEvents } from './Receiver.js';
-import { createEventBus, createSender, eventDictionary as senderEvents } from './Sender.js';
+const [bus, { north, south }, cleanup] = createEventBus('junction', {
+  north: createTrafficLight,
+  south: createTrafficLight,
+});
+north.eventAdapter.addEventEmitter(statesDictionary.Red, ({ state, context }) => ({
+  event: eventDictionary.changed,
+  meta: { state, visits: context['visits'] },
+}));
+const tick = { event: eventDictionary.tick, meta: {} };
+try {
+  bus.dispatch(tick); // Both lights turn green and emit their diagram's changed event.
+  bus.dispatch(tick); // Only north emits the additional event on red.
+  assert.equal(north.state, statesDictionary.Red);
+  assert.equal(south.state, statesDictionary.Red);
+  assert.deepEqual(bus.getEventStack().at(-1)?.meta, { state: statesDictionary.Red, visits: 1 });
 
-const [bus, , cleanup] = createEventBus('app', { sender: createSender, receiver: createReceiver });
-bus.dispatch({ event: receiverEvents.BB, meta: {} });
-bus.dispatch({ event: senderEvents.Aa, meta: { member: 'A' } });
-cleanup();
+  north.destroy();
+  bus.dispatch(tick);
+  assert.equal(north.state, statesDictionary.Red);
+  assert.equal(south.state, statesDictionary.Green);
+} finally {
+  cleanup(); // Disconnect both instances from the bus.
+}
+bus.dispatch(tick);
+assert.equal(south.state, statesDictionary.Green);
 ```
+
+Independently generated machines in the same JavaScript realm share an ID for each `Event` name. IDs for names with colliding hashes depend on module load order. When persisting events or sending them to another process, store their names and resolve them against the destination's `eventDictionary`.
+
+The generated bus connects these plain factory instances directly. For the package `CoreLoop` and `AutomataSlice` integration, see the [class-based JavaScript API](150_JSAPI.html).
 
 ### Pure TypeScript declarations
 
-`pure-typescript` output includes a `.d.ts` file alongside the `.js` file.
-The declarations expose typed versions of all module exports and the factory function:
+Import the factory as a value and the instance and ID types with `import type`. State and action names and IDs are literal types derived from this diagram. Event names are also known, while their IDs have type `number` because the realm assigns them at module load time.
 
-```typescript
-import type { createTrafficLight, TTrafficLightInstance } from './TrafficLight.js';
+```typescript [typed.ts]
+import assert from 'node:assert/strict';
+import { createTrafficLight, statesDictionary } from './TrafficLight.js';
+import type { TStateId, TTrafficLightInstance } from './TrafficLight.js';
 
-const fsm: TTrafficLightInstance = createTrafficLight();
-```
-
-State and action literal types are derived directly from the dictionaries:
-
-```typescript
-type TStateId = (typeof statesDictionary)[keyof typeof statesDictionary]
-type TActionId = (typeof actionsDictionary)[keyof typeof actionsDictionary]
+const light: TTrafficLightInstance = createTrafficLight();
+const initial: TStateId = statesDictionary.Red;
+assert.equal(light.state, initial);
 ```

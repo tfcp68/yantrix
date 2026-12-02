@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as p from '@clack/prompts';
-import { generateAutomataFromStateDiagram } from '@yantrix/codegen';
 import { createStateDiagram, parseStateDiagram } from '@yantrix/mermaid-parser';
 import { IArgv, TLanguage } from '../../types/common';
 import { isProvided } from '../../types/guards';
 import { EXIT_ERROR_CODE, LANGUAGES, RE_CLASS_NAME } from '../../utils/constants';
 import { isJSON, toFilteredArgvs } from '../../utils/utils';
 import { interactive } from './interactive';
+import { generateOutputFiles, writeOutputFiles } from './output';
 
 export async function codegen(argv: IArgv) {
 	const argvs = Object.keys(argv);
@@ -19,7 +19,7 @@ export async function codegen(argv: IArgv) {
 	if (argv.interactive) {
 		const others = fargvs.filter(x => x !== 'interactive');
 		if (others.length > 0) p.log.warn(`Ignoring arguments: ${others.join(', ')}.`);
-		interactive();
+		await interactive();
 	} else {
 		let diagramText = '';
 
@@ -124,32 +124,28 @@ export async function codegen(argv: IArgv) {
 			process.exit(EXIT_ERROR_CODE);
 		});
 
-		const automata = await generateAutomataFromStateDiagram(matrix, {
+		const outputFilePath = path.resolve(argv.outfile);
+		const files = await generateOutputFiles(matrix, {
 			outLang: argv.language as TLanguage,
 			className,
 			constants,
 			functionFilePath: argv.functionFile,
 			eventBusOrder: argv.eventBusOrder,
 			beautify: argv.beautify,
-		}).catch((err) => {
+		}, outputFilePath).catch((err) => {
 			p.log.error('An error occurred while generating Automata');
 			if (err instanceof Error) p.log.error(err.message);
 			process.exit(EXIT_ERROR_CODE);
 		});
-
-		const outputFilePath = path.resolve(argv.outfile);
 
 		try {
 			if (argv.verbose) {
 				p.log.warn(`Saving Automata to ${outputFilePath}...`);
 			}
 
-			const outdir = path.dirname(outputFilePath);
-			if (!fs.existsSync(outdir)) fs.mkdirSync(outdir, { recursive: true });
+			writeOutputFiles(files);
 
-			fs.writeFileSync(outputFilePath, automata, { encoding: 'utf-8' });
-
-			p.log.success(`Automata saved to ${outputFilePath}`);
+			p.log.success(`Automata saved to ${Object.keys(files).join(', ')}`);
 
 			// if (argv.language.includes('script')) {
 			// 	const message = [
