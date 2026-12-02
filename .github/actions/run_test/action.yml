@@ -1,4 +1,9 @@
-name: "run test"
+name: Run tests
+description: Build and test the workspace and save its Turbo cache
+inputs:
+  node-version:
+    description: Node.js version to use
+    default: lts/*
 
 runs:
   using: composite
@@ -8,22 +13,17 @@ runs:
       shell: bash
       run: bash .github/scripts/setup-swap.sh
 
-#    - name: Set git to use LF
-#      run: |
-#        git config --global core.autocrlf false
-#        git config --global core.eol lf
-
-    - name: Install pnpm
-      uses: pnpm/action-setup@v4
-
-    - name: Install Node.js ${{ matrix.node_version }}
-      uses: actions/setup-node@v4
+    - uses: ./.github/actions/setup-workspace
+      id: setup
       with:
-        node-version: ${{ matrix.node_version }}
-        cache: pnpm
+        node-version: ${{ inputs.node-version }}
 
-    - name: Install dependencies
-      run: pnpm install
+    - name: Prune Turbo cache entries older than a week
+      if: steps.setup.outputs.cache-hit != 'true'
+      run: |
+        if [[ -d .turbo/cache ]]; then
+          find .turbo/cache -type f -mtime +7 -delete
+        fi
       shell: bash
 
     - name: Build packages, examples and comparisons
@@ -33,8 +33,12 @@ runs:
     - name: Test packages
       run: pnpm test
       shell: bash
+      env:
+        YANTRIX_COVERAGE: '0'
 
-    - name: Lint and format packages
-      run: pnpm format
-      shell: bash
-
+    - name: Save tested Turbo cache
+      if: steps.setup.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: .turbo/cache
+        key: ${{ steps.setup.outputs.cache-key }}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import process from 'node:process';
 
 const repo = new URL('../../', import.meta.url);
@@ -54,5 +54,14 @@ const expectedReport = new URL('API/codegen-tests/test_cases/codegen-tests.html'
 const reportUrl = findLink(languages, languagesUrl, expectedReport, 'code generator test results for this revision');
 const report = await verifyRevision(reportUrl);
 assert.match(report, /<td>Tests<\/td>\s*<td\b[^>]*>[1-9]\d*<\/td>/, 'Missing passing tests in the codegen report');
+
+const reportSource = new URL(`https://github.com/tfcp68/yantrix/blob/${revision}/packages/codegen-tests/src/pureGuide.test.ts`);
+findLink(report, reportUrl, reportSource, 'link');
+
+if (!liveSite) {
+	const entries = execFileSync('git', ['ls-files', 'examples/*/index.html'], { cwd: repo, encoding: 'utf8' }).trim().split('\n');
+	for (const entry of entries)
+		await access(new URL(entry, dist));
+}
 
 console.log(`Verified ${automata.name} v${automata.version}, the dispatch guide link and test report at ${revision}`);

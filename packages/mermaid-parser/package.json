@@ -58,7 +58,7 @@
 		"build": "tsc --noEmit && tsup",
 		"format": "eslint --fix .",
 		"lint": "eslint .",
-		"test": "vitest run --outputFile=../../test_reports/mermaid-parser.md"
+		"test": "vitest run --outputFile=test_reports/mermaid-parser.md"
 	},
 	"dependencies": {
 		"@yantrix/utils": "workspace:^",

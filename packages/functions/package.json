@@ -53,7 +53,7 @@
 	},
 	"scripts": {
 		"build": "tsc --noEmit && tsup",
-		"test": "vitest run --outputFile=../../test_reports/functions.md",
+		"test": "vitest run --outputFile=test_reports/functions.md",
 		"lint": "eslint .",
 		"format": "eslint --fix ."
 	},

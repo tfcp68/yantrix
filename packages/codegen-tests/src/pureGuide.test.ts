@@ -50,7 +50,7 @@ it.each(['pure-javascript', 'pure-typescript'])('runs the Pure API guide against
 			fs.writeFileSync(entry, snippet(name));
 			return entry;
 		});
-		checkConsumerTypes(entries, 'Pure API guide', true);
+		checkConsumerTypes(entries, 'Pure API guide', { emit: true, libCheck: true });
 		splitExamples.push(...tsExamples.map(name => name.replace(/\.ts$/, '.js')));
 	}
 	for (const [cwd, examples] of [[standalone, jsExamples], [directory, splitExamples]] as const) {

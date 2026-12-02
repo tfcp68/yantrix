@@ -65,7 +65,7 @@
 		"postbuild": "node scripts/copyTemplates.mjs",
 		"format": "eslint --fix .",
 		"lint": "eslint .",
-		"test": "vitest run --outputFile=../../test_reports/codegen.md"
+		"test": "vitest run --outputFile=test_reports/codegen.md"
 	},
 	"peerDependencies": {
 		"ruff": ">=0.4"

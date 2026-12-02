@@ -37,7 +37,9 @@ Use inline backticks for every Yantrix ontology term in prose, headings, tables,
 
 GitHub Pages publishes a tested snapshot of `main`. The version in the navigation comes from the workspace manifest. Select it to open the exact commit used to build the guides and TypeDoc reference. npm publication has its own release workflow.
 
-Pull requests targeting `main` build and test their merge revision and upload the verified site as the `github-pages` artifact for preview. The same check runs for package-only changes. After a successful deployment from `main`, the workflow opens the published guide and follows its link to the generated API member.
+On pull requests targeting `main`, CI builds and tests the merge revision. The docs job uses the test job’s reports, compiled examples and package build cache to produce the verified `github-pages` preview artifact. The same check runs for package-only changes. After a successful deployment from `main`, the workflow opens the published guide and follows its link to the generated API member.
+
+Turbo caches each package’s tests and Markdown report. A root `pnpm test` collects the reports under `test_reports/`, including reports restored from cache. Local tests collect coverage by default. Set `YANTRIX_COVERAGE=0` to run with the CI settings.
 
 ## Common Operations
 

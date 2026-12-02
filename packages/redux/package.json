@@ -33,7 +33,7 @@
 		"build": "pnpm run generate_test_fixtures && tsc --noEmit && tsup",
 		"format": "eslint --fix .",
 		"lint": "eslint .",
-		"test": "pnpm run generate_test_fixtures && vitest run --outputFile=../../test_reports/redux.md",
+		"test": "pnpm run generate_test_fixtures && vitest run --outputFile=test_reports/redux.md",
 		"generate_test_fixtures": "node __tests__/generate_test_fixtures.mjs"
 	},
 	"directories": {

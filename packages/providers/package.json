@@ -83,7 +83,7 @@
 		"build": "tsc --noEmit && tsup",
 		"format": "eslint --fix .",
 		"lint": "eslint .",
-		"test": "vitest run --outputFile=../../test_reports/providers.md"
+		"test": "vitest run --outputFile=test_reports/providers.md"
 	},
 	"dependencies": {
 		"@yantrix/automata": "workspace:^",
