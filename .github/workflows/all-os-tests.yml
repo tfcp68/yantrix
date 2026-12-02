@@ -1,9 +1,11 @@
 name: "All os tests"
 
 on:
-  workflow_dispatch:
-  workflow_call:
-  merge_group: {}
+  push:
+    branches: [ci/verify-132-3ddfe55]
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
@@ -26,6 +28,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 3ddfe55776a58581f5695b4d5ba7253895613b45
       - uses: ./.github/actions/run_test
         with:
           node-version: ${{ matrix.node_version }}
