@@ -1,6 +1,6 @@
 {
 	"$schema": "https://turbo.build/schema.json",
-	"globalDependencies": ["eslint.config.js", "tsconfig.json", "tsup.config.ts"],
+	"globalDependencies": ["tsconfig.json", "tsup.config.ts"],
 	"remoteCache": { "enabled": true },
 	"tasks": {
 		"generate": {
