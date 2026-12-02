@@ -27,17 +27,7 @@ jobs:
       - name: Set up swap space
         run: bash .github/scripts/setup-swap.sh
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-
-      - name: Use Node.js lts/*
-        uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install
+      - uses: ./.github/actions/setup-workspace
 
       - name: Lint and format packages
         run: pnpm format

@@ -143,6 +143,9 @@ importers:
       '@vitejs/plugin-react-swc':
         specifier: ^3.5.0
         version: 3.7.2(vite@5.4.11(@types/node@22.10.1))
+      '@yantrix/cli':
+        specifier: workspace:^
+        version: link:../../../packages/cli
       globals:
         specifier: ^15.11.0
         version: 15.12.0
@@ -207,6 +210,9 @@ importers:
       '@vitejs/plugin-react-swc':
         specifier: ^3.7.0
         version: 3.7.2(vite@5.4.11(@types/node@22.10.1))
+      '@yantrix/cli':
+        specifier: workspace:^
+        version: link:../../packages/cli
       autoprefixer:
         specifier: ^10.4.20
         version: 10.4.20(postcss@8.4.49)
@@ -286,6 +292,9 @@ importers:
       '@vitejs/plugin-react-swc':
         specifier: ^3.7.0
         version: 3.7.2(vite@5.4.11(@types/node@22.10.1))
+      '@yantrix/cli':
+        specifier: workspace:^
+        version: link:../../packages/cli
       autoprefixer:
         specifier: ^10.4.20
         version: 10.4.20(postcss@8.4.49)
@@ -356,6 +365,9 @@ importers:
       '@vitejs/plugin-react-swc':
         specifier: ^3.7.0
         version: 3.7.2(vite@5.4.11(@types/node@22.10.1))
+      '@yantrix/cli':
+        specifier: workspace:^
+        version: link:../../packages/cli
       autoprefixer:
         specifier: ^10.4.20
         version: 10.4.20(postcss@8.4.49)
@@ -386,6 +398,9 @@ importers:
       '@types/node':
         specifier: ^22.7.3
         version: 22.10.1
+      '@yantrix/cli':
+        specifier: workspace:^
+        version: link:../../packages/cli
       '@yantrix/core':
         specifier: workspace:^
         version: link:../../packages/core
@@ -407,6 +422,9 @@ importers:
 
   examples/06-clock:
     devDependencies:
+      '@yantrix/cli':
+        specifier: workspace:^
+        version: link:../../packages/cli
       '@yantrix/core':
         specifier: workspace:^
         version: link:../../packages/core
@@ -422,6 +440,9 @@ importers:
 
   examples/07-infinite-constellations:
     devDependencies:
+      '@yantrix/cli':
+        specifier: workspace:^
+        version: link:../../packages/cli
       '@yantrix/core':
         specifier: workspace:^
         version: link:../../packages/core

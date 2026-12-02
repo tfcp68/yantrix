@@ -9,11 +9,112 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   ubuntu-test:
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4
-      - id: run_test
-        uses: ./.github/actions/run_test
+      - uses: ./.github/actions/run_test
+
+      - name: Upload test reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: test_reports/*.md
+          if-no-files-found: error
+
+      - name: Upload built examples
+        uses: actions/upload-artifact@v4
+        with:
+          name: built-examples
+          path: examples/*/dist/
+          if-no-files-found: error
+
+  docs:
+    needs: ubuntu-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tested revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Set up swap space
+        run: bash .github/scripts/setup-swap.sh
+
+      - uses: ./.github/actions/setup-workspace
+
+      - name: Restore package builds for TypeDoc
+        run: pnpm build:yantrix
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-reports
+          path: test_reports
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: built-examples
+          path: examples
+
+      - name: Install dependencies for vitepress
+        run: npm ci
+        working-directory: vitepress
+
+      - name: Build
+        run: npm run build
+        working-directory: vitepress
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+
+      - name: Verify the API reference and guide links in the artifact
+        run: node vitepress/scripts/verifyApiReference.mjs
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: vitepress/.vitepress/dist
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    needs: docs
+    runs-on: ubuntu-latest
+    name: Deploy
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Verify the published API reference and guide links
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if node vitepress/scripts/verifyApiReference.mjs "$PAGE_URL"; then exit 0; fi
+            if [ "$attempt" -lt 5 ]; then sleep 15; fi
+          done
+          exit 1

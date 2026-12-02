@@ -1,0 +1,33 @@
+name: Set up workspace
+description: Install dependencies and restore the Turbo cache for this Node.js runtime
+inputs:
+  node-version:
+    description: Node.js version to use
+    default: lts/*
+outputs:
+  cache-hit:
+    description: Whether the exact Turbo cache was restored
+    value: ${{ steps.turbo.outputs.cache-hit }}
+  cache-key:
+    description: Turbo cache key for this commit and runtime
+    value: ${{ steps.turbo.outputs.cache-primary-key }}
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      id: node
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: pnpm
+
+    - uses: actions/cache/restore@v4
+      id: turbo
+      with:
+        path: .turbo/cache
+        key: turbo-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ github.sha }}
+        restore-keys: turbo-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-
+
+    - run: pnpm install --frozen-lockfile
+      shell: bash

@@ -43,6 +43,7 @@ export default config(
 		yaml: true,
 		vue: true,
 		ignores: [
+			'**/test_reports/**',
 			'**/*_generated.*',
 			'examples/*/src/generated/**',
 			'packages/yantrix-parser/src/generated/*',

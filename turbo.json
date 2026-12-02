@@ -1,6 +1,6 @@
 {
 	"$schema": "https://turbo.build/schema.json",
-	"globalDependencies": ["tsconfig.json"],
+	"globalDependencies": ["tsconfig.json", "tsup.config.ts"],
 	"remoteCache": { "enabled": true },
 	"tasks": {
 		"generate": {
@@ -11,21 +11,14 @@
 		},
 		"build": {
 			"dependsOn": ["^build"],
-			"inputs": [
-				"bin/**",
-				"src/**",
-				"scripts/**",
-				"package.json",
-				"tsconfig.json",
-				"tsup.config.ts"
-			],
-			"outputs": ["dist/**"],
+			"outputs": ["dist/**", "src/generated/**", "__tests__/generated/**"],
 			"outputLogs": "errors-only"
 		},
 		"test": {
-			"dependsOn": ["^build", "^generate"],
-			"inputs": ["__tests__/**", "src/**", "package.json", "tsconfig.json"],
-			"outputs": ["coverage/**", "../../test_reports/**"],
+			"dependsOn": ["build", "^build", "^generate"],
+			"inputs": ["$TURBO_DEFAULT$", "../../vitest.config.ts"],
+			"env": ["YANTRIX_COVERAGE", "YANTRIX_TEST_RUNTIME"],
+			"outputs": ["coverage/**", "test_reports/**"],
 			"outputLogs": "new-only"
 		},
 		"lint": {

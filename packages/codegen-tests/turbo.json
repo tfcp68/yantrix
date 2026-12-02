@@ -2,7 +2,9 @@
 	"extends": ["//"],
 	"tasks": {
 		"test": {
-			"inputs": ["__tests__/**", "src/**", "package.json", "tsconfig.json", "../../docs/**/*.md"]
+			"dependsOn": ["^build", "^generate", "@yantrix/providers#build"],
+			"inputs": ["$TURBO_DEFAULT$", "../../vitest.config.ts", "../../docs/**/*.md"],
+			"env": ["YANTRIX_COVERAGE", "YANTRIX_TEST_RUNTIME", "PYTHON", "YANTRIX_TEST_PYTHON_VERSIONS"]
 		}
 	}
 }

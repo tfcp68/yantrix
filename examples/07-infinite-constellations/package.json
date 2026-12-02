@@ -10,7 +10,7 @@
 		"build": "tsc --noEmit && vite build",
 		"preview": "vite preview",
 		"pretest": "pnpm run generate",
-		"test": "vitest run",
+		"test": "vitest run --outputFile=test_reports/07-infinite-constellations.md",
 		"pregenerate": "node ./scripts/ensureWorkspaceBuild.mjs",
 		"generate": "pnpm run generate:typescript && pnpm run generate:javascript",
 		"generate:typescript": "yantrix codegen ./src/diagrams/InfiniteConstellations.mermaid -l TypeScript -o src/generated/InfiniteConstellations.ts -c InfiniteConstellations --beautify",
@@ -19,6 +19,7 @@
 		"format": "eslint --fix ."
 	},
 	"devDependencies": {
+		"@yantrix/cli": "workspace:^",
 		"@yantrix/core": "workspace:^",
 		"@yantrix/storage": "workspace:^",
 		"jsdom": "^25.0.1",

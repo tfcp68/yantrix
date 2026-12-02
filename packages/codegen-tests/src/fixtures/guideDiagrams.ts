@@ -33,12 +33,20 @@ export async function generateGuideDiagrams(
 	return markdown;
 }
 
-export function checkConsumerTypes(entries: string[], label: string, emit = false) {
-	const program = ts.createProgram(entries, {
+let previousProgram: ts.Program | undefined;
+let previousSources = new Map<string, ts.SourceFile>();
+
+export function checkConsumerTypes(
+	entries: string[],
+	label: string,
+	{ emit = false, libCheck = false }: { emit?: boolean; libCheck?: boolean } = {},
+) {
+	const options: ts.CompilerOptions = {
 		module: ts.ModuleKind.NodeNext,
 		target: ts.ScriptTarget.ES2022,
 		types: ['node'],
 		strict: true,
+		skipLibCheck: !libCheck,
 		noUncheckedIndexedAccess: true,
 		noUnusedLocals: true,
 		noUnusedParameters: true,
@@ -47,7 +55,25 @@ export function checkConsumerTypes(entries: string[], label: string, emit = fals
 		noPropertyAccessFromIndexSignature: true,
 		verbatimModuleSyntax: true,
 		noEmitOnError: true,
-	});
+	};
+	const host = ts.createCompilerHost(options);
+	const getSourceFile = host.getSourceFile;
+	const sources = new Map<string, ts.SourceFile>();
+	// createProgram asks the host to read sources again even when it receives an oldProgram.
+	host.getSourceFile = (name, language, onError, createNew) => {
+		const cached = createNew ? undefined : previousSources.get(name);
+		const format = typeof language === 'object' ? language.impliedNodeFormat : undefined;
+		const source = cached && cached.impliedNodeFormat === format && cached.text === host.readFile(name)
+			? cached
+			: getSourceFile(name, language, onError, createNew);
+		if (source) sources.set(name, source);
+		return source;
+	};
+	// Generated imports can change targets between checks, even when the importing file is unchanged.
+	host.hasInvalidatedResolutions = file => !file.includes('/node_modules/');
+	const program = ts.createProgram(entries, options, host, previousProgram);
+	previousProgram = program;
+	previousSources = sources;
 	const diagnostics = ts.formatDiagnostics(ts.getPreEmitDiagnostics(program), {
 		getCanonicalFileName: name => name,
 		getCurrentDirectory: ts.sys.getCurrentDirectory,
@@ -58,6 +84,6 @@ export function checkConsumerTypes(entries: string[], label: string, emit = fals
 }
 
 export async function runGuideConsumer(entry: string, label = entry) {
-	checkConsumerTypes([entry], label, true);
+	checkConsumerTypes([entry], label, { emit: true });
 	return import(entry.replace(/\.ts$/, '.js'));
 }

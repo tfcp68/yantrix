@@ -13,6 +13,7 @@
 		"format": "eslint --fix ."
 	},
 	"devDependencies": {
+		"@yantrix/cli": "workspace:^",
 		"@yantrix/core": "workspace:^",
 		"@yantrix/providers": "workspace:^",
 		"typescript": "~5.8.3",

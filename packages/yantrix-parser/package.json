@@ -59,7 +59,7 @@
 		"langium:generate": "langium generate && perl -pi -e 's/\\r//' src/generated/*.ts && eslint --fix --no-ignore src/generated/*.ts",
 		"format": "eslint --fix .",
 		"lint": "eslint .",
-		"test": "vitest run --outputFile=../../test_reports/yantrix-parser.md"
+		"test": "vitest run --outputFile=test_reports/yantrix-parser.md"
 	},
 	"dependencies": {
 		"@yantrix/utils": "workspace:^",

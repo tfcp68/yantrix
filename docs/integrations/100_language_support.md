@@ -44,7 +44,7 @@ pnpm build:yantrix
 pnpm --filter @yantrix/codegen-tests exec vitest run src/bypassEvents.test.ts src/applicationRestart.test.ts src/effects.test.ts src/pythonEffects.test.ts
 ```
 
-The bypass fixture runs the same diagram and queued actions in JS, TS, both pure dialects and a Python interpreter. It checks the visited states, reduced context, event metadata and FIFO/LIFO delivery order. The restart fixture exercises two TypeScript machines with a shared model and persistence. The effects suite also checks which targets reject `effect/`. [Bypass trace](https://github.com/tfcp68/yantrix/blob/main/packages/codegen-tests/src/bypassEvents.test.ts) · [Application restart](https://github.com/tfcp68/yantrix/blob/main/packages/codegen-tests/src/applicationRestart.test.ts) · [Effect support](https://github.com/tfcp68/yantrix/blob/main/packages/codegen-tests/src/effects.test.ts)
+The bypass fixture runs the same diagram and queued actions in JS, TS, both pure dialects and a Python interpreter. It checks the visited states, reduced context, event metadata and FIFO/LIFO delivery order. The restart fixture exercises two TypeScript machines with a shared model and persistence. The effects suites check which targets accept `effect/` and compare Python store snapshots and notifications with the TypeScript reference. See the [code generator test results for this revision](../API/codegen-tests/test_cases/codegen-tests.html).
 
 Built-in function coverage and collection behavior still vary across dialects. [Built-in compatibility #76](https://github.com/tfcp68/yantrix/issues/76)
 

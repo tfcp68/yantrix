@@ -233,7 +233,7 @@ export function checkInvalidTypes(dynamicNumber: number) {
 	createEventBus('invalid', { invalid: () => ({ onEmittedEvents: () => undefined }) });
 }
 `);
-		checkConsumerTypes([consumer], consumer, true);
+		checkConsumerTypes([consumer], consumer, { emit: true, libCheck: true });
 		execFileSync(process.execPath, [path.join(path.dirname(consumer), 'consumer.js')]);
 	}, 30000);
 });

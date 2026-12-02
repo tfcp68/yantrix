@@ -389,7 +389,7 @@
 		"build": "tsup && tsc --noEmit",
 		"format": "eslint --fix .",
 		"lint": "eslint .",
-		"test": "vitest run --outputFile=../../test_reports/automata.md"
+		"test": "vitest run --outputFile=test_reports/automata.md"
 	},
 	"dependencies": {
 		"@yantrix/utils": "workspace:^",

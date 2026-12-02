@@ -30,16 +30,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup-workspace
         with:
           node-version: '22'
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-
-      - name: Install dependencies
-        run: pnpm install
 
       - name: Verify the release version and tag
         run: |
@@ -58,8 +51,8 @@ jobs:
               tag -a "$TAG" "$GITHUB_SHA" -m "$TAG"
           fi
 
-      - name: Build packages, examples and comparisons
-        run: pnpm build
+      - name: Build packages for publication
+        run: pnpm build:yantrix
 
       - name: Set NPM config for provenance and auth
         run: |

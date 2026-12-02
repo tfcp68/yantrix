@@ -9,7 +9,8 @@ export default mergeConfig(viteConfig, defineConfig({
 			'default',
 			new VitestMarkdownReporter({
 				title: 'Feedback Machine — Yantrix',
-				outputPath: '../../../test_reports/yantrix-feedback-machine.md',
+				permalinkBaseUrl: '../',
+				outputPath: 'test_reports/yantrix-feedback-machine.md',
 			}),
 		],
 	},

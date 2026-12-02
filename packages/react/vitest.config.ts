@@ -5,7 +5,7 @@ export default defineConfig({
 	test: {
 		reporters: [
 			'dot',
-			new VitestMarkdownReporter({ title: 'Test Cases' }),
+			new VitestMarkdownReporter({ title: 'Test Cases', permalinkBaseUrl: '../' }),
 		],
 		exclude: ['**/node_modules', '**/dist'],
 		environment: 'jsdom',
