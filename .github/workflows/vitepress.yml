@@ -3,19 +3,15 @@ name: Deploy docs to Github Pages
 on:
   push:
     branches: [main]
-    paths:
-      - 'vitepress/**'
-      - 'docs/**'
-      - .github/workflows/vitepress.yml
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -25,6 +21,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Set up swap space
@@ -40,7 +37,7 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
 
       - name: Build packages
         run: pnpm build
@@ -49,18 +46,17 @@ jobs:
         run: pnpm test
 
       - name: Install dependencies for vitepress
-        run: npm install
+        run: npm ci
         working-directory: vitepress
 
       - name: Build
         run: npm run build
         working-directory: vitepress
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
 
-      - name: Setup Pages
-        id: pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
+      - name: Verify the API reference and guide links in the artifact
+        run: node vitepress/scripts/verifyApiReference.mjs
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
@@ -68,13 +64,36 @@ jobs:
           path: vitepress/.vitepress/dist
 
   deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     needs: build
     runs-on: ubuntu-latest
     name: Deploy
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Verify the published API reference and guide links
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if node vitepress/scripts/verifyApiReference.mjs "$PAGE_URL"; then exit 0; fi
+            if [ "$attempt" -lt 5 ]; then sleep 15; fi
+          done
+          exit 1

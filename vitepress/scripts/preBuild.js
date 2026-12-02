@@ -16,6 +16,7 @@ const TEST_REPORTS_DIR = path.resolve(ROOT_DIR, 'test_reports');
 const API_REFERENCE_DIR = path.resolve(__dirname, '../src/API');
 
 function preBuild() {
+	fs.rmSync(TARGET_DIR, { recursive: true, force: true });
 	copyDirectorySync(SOURCE_DIR, TARGET_DIR);
 }
 

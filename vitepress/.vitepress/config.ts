@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import matter from 'gray-matter';
@@ -5,6 +6,9 @@ import { DefaultTheme } from 'vitepress';
 import { withMermaid } from 'vitepress-plugin-mermaid';
 
 const menuOrder = ['', 'architecture', 'syntax', 'integrations', 'contributing', 'api'];
+const repoRoot = path.resolve(__dirname, '../..');
+const { version } = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }).trim();
 
 // https://vitepress.dev/reference/site-config
 export default withMermaid({
@@ -53,6 +57,10 @@ export default withMermaid({
 		// https://vitepress.dev/reference/default-theme-config
 		logo: '/icon-white.png',
 		siteTitle: 'Yantrix',
+		nav: [{
+			text: `v${version} (${revision.slice(0, 7)})`,
+			link: `https://github.com/tfcp68/yantrix/tree/${revision}`,
+		}],
 		socialLinks: [],
 		outline: {
 			level: [2, 3],

@@ -33,6 +33,12 @@ For advanced repository management, you can read [this](01_advanced_managment.ht
 
 Use inline backticks for every Yantrix ontology term in prose, headings, tables, and link text. Follow the spelling and capitalization in the [Architecture guide](../concepts/100_architecture.html).
 
+## Publishing the API reference
+
+GitHub Pages publishes a tested snapshot of `main`. The version in the navigation comes from the workspace manifest. Select it to open the exact commit used to build the guides and TypeDoc reference. npm publication has its own release workflow.
+
+Pull requests targeting `main` build and test their merge revision and upload the verified site as the `github-pages` artifact for preview. The same check runs for package-only changes. After a successful deployment from `main`, the workflow opens the published guide and follows its link to the generated API member.
+
 ## Common Operations
 
 | Command                                        | What it does                                            |
