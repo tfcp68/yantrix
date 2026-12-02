@@ -96,7 +96,7 @@ export function createEventBus<
 			): this {
 				if (events.length && !this.#isProcessing && !this.#eventStack.length) this.#failure = undefined;
 				this.#eventStack.push(...events);
-				this._processEvents();
+				void this._processEvents();
 				return this;
 			}
 
@@ -123,7 +123,7 @@ export function createEventBus<
 
 			public resume(): this {
 				this.#isPaused = false;
-				this._processEvents();
+				void this._processEvents();
 				return this;
 			}
 
@@ -161,7 +161,7 @@ export function createEventBus<
 				} else if (!this.#isPaused) {
 					queueMicrotask(() => {
 						try {
-							this._processEvents();
+							void this._processEvents();
 						} catch {
 							// Scheduled batches have no synchronous caller. whenIdle reports the failure.
 						}

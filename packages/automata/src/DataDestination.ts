@@ -94,7 +94,13 @@ export abstract class AbstractAgnosticDataDestination<
 		if (!this._resolver || !this.#_requestQueue.length)
 			return Promise.resolve(null);
 		const dataPacket = this.#_requestQueue.shift()!;
-		return this._resolver(dataPacket, this)
+		let pending: Promise<ResolveResultType>;
+		try {
+			pending = this._resolver(dataPacket, this);
+		} catch (error) {
+			pending = Promise.reject(error);
+		}
+		return pending
 			.then(
 				(result) => {
 					this.#_dataPacketQueue.push({ data: dataPacket, result });
@@ -122,9 +128,8 @@ export abstract class AbstractAgnosticDataDestination<
 	 * @returns This destination instance
 	 */
 	async _consumeNextRequest() {
-		if (this.#_requestQueue.length && this.isActive()) {
+		while (this.#_requestQueue.length && this.isActive()) {
 			await this._sendDataPacket();
-			this._consumeNextRequest();
 		}
 		return this;
 	}
@@ -137,7 +142,8 @@ export abstract class AbstractAgnosticDataDestination<
 		this.#active = true;
 		this.#currentCycle = 0;
 		this.#epoch++;
-		this._consumeNextRequest();
+		// start is synchronous. requestEmitter exposes each completed packet.
+		void this._consumeNextRequest();
 		return this;
 	}
 
@@ -308,7 +314,7 @@ export function createDataDestinationAdapter<
 				for (const selector of selectors) {
 					const packet = selector(event, model);
 					if (packet) {
-						this.send(packet);
+						void this.send(packet);
 						packets.push(packet);
 					}
 				};

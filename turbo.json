@@ -33,6 +33,7 @@
 			"inputs": [
 				"../../eslint.config.js",
 				"../../tsconfig.json",
+				"__tests__/**",
 				"bin/**",
 				"src/**",
 				"scripts/**",
@@ -47,6 +48,7 @@
 			"inputs": [
 				"../../eslint.config.js",
 				"../../tsconfig.json",
+				"__tests__/**",
 				"bin/**",
 				"src/**",
 				"scripts/**",

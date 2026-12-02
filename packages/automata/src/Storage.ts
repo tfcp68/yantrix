@@ -48,14 +48,14 @@ export type TModelHydrationResult<ModelType extends object> = {
 
 export type TModelHydrationOptions = {
 	session?: StorageHydrationSession;
-	onError?: (failure: TStorageFailure) => void;
+	/** Observer results are ignored. Rejected promises are isolated from persistence. */
+	onError?: (failure: TStorageFailure) => unknown;
 };
 
 function recordFailure(failures: TStorageFailure[], failure: TStorageFailure, onError?: TModelHydrationOptions['onError']): void {
 	failures.push(failure);
 	if (!onError) return;
 	try {
-		// An observer can return a promise, even when called as a void callback.
 		void Promise.resolve(onError(failure)).catch(() => {});
 	} catch {
 		// An error in an observer must not interrupt independent Storages.
@@ -228,7 +228,7 @@ export type TStorageSyncLoopProps<ModelType extends object> = {
 	bindings?: ReadonlyArray<TAnyStorageBinding<ModelType>>;
 	debounceMs?: number;
 	maxWaitMs?: number;
-	onError?: (failure: TStorageFailure) => void;
+	onError?: TModelHydrationOptions['onError'];
 };
 
 /**
@@ -245,7 +245,7 @@ export class StorageSyncLoop<ModelType extends object> {
 	readonly #idleWaiters = new Set<() => void>();
 	readonly #debounceMs: number;
 	readonly #maxWaitMs: number;
-	readonly #onError?: (failure: TStorageFailure) => void;
+	readonly #onError?: TModelHydrationOptions['onError'];
 
 	#unsubscribe: TSubscriptionCancelFunction | null = null;
 	#pendingModel: ModelType | null = null;

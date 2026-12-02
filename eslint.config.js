@@ -89,6 +89,19 @@ export default config(
 		},
 	},
 	{
+		files: ['packages/{automata,core,storage}/{src,__tests__}/**/*.{ts,tsx}'],
+		languageOptions: {
+			parserOptions: {
+				projectService: true,
+				tsconfigRootDir: import.meta.dirname,
+			},
+		},
+		rules: {
+			'ts/no-floating-promises': 'error',
+			'ts/no-misused-promises': 'error',
+		},
+	},
+	{
 		// Consumer fixtures compile with verbatimModuleSyntax.
 		files: ['**/*.ts.fixture'],
 		rules: {
