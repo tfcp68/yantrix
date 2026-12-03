@@ -320,6 +320,20 @@ export type TEffectMatrix<
 	readonly [Event in EventType]?: ReadonlyArray<TEffectMatrixEntry<ModelType, Event, EventMetaType>>;
 };
 
+/**
+ * An `Effect Matrix` keyed by `Event` names instead of numeric IDs.
+ *
+ * `EventNames` maps each name to its registered `Event` ID, which selects the `Event Meta` of its `Effects`.
+ * Generated modules resolve the names to IDs before the matrix is registered.
+ */
+export type TEffectMatrixByName<
+	ModelType extends object,
+	EventNames extends Record<string, TAutomataBaseEventType>,
+	EventMetaType extends { [K in EventNames[keyof EventNames]]: any } = Record<EventNames[keyof EventNames], any>,
+> = {
+	readonly [Name in keyof EventNames]?: ReadonlyArray<TEffectMatrixEntry<ModelType, EventNames[Name], EventMetaType>>;
+};
+
 /** Listener notified after the `Data Model` snapshot has changed. */
 export type TModelListener<ModelType extends object> = (
 	model: ModelType,

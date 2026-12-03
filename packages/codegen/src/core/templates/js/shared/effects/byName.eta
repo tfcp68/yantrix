@@ -1,0 +1,24 @@
+<% if (it.hasTypes) { %>
+export type T<%~ it.className %>EffectsByName<ModelType extends object> = TEffectMatrixByName<
+  ModelType,
+  typeof eventDictionary,
+  T<%~ it.className %>EventMeta
+>;
+<% } %>
+
+export function resolve<%~ it.className %>EffectMatrix<% if (it.hasTypes) { %><ModelType extends object><% } %>(
+  effects<% if (it.hasTypes) { %>: T<%~ it.className %>EffectsByName<ModelType><% } %>,
+)<% if (it.hasTypes) { %>: TEffectMatrix<ModelType, T<%~ it.className %>Event, T<%~ it.className %>EventMeta><% } %> {
+  const matrix<% if (it.hasTypes) { %>: Record<number, ReadonlyArray<unknown>><% } %> = {};
+  for (const [name, entries] of Object.entries(effects)) {
+    if (!Object.prototype.hasOwnProperty.call(eventDictionary, name)) {
+      throw new TypeError(`Unknown Event "${name}"`);
+    }
+    if (entries === undefined) continue;
+    if (!Array.isArray(entries) || entries.some(entry => typeof entry !== 'function')) {
+      throw new TypeError(`Effects of Event "${name}" must be an array of functions`);
+    }
+    matrix[eventDictionary[name<% if (it.hasTypes) { %> as keyof typeof eventDictionary<% } %>]] = [...entries];
+  }
+  return matrix<% if (it.hasTypes) { %> as TEffectMatrix<ModelType, T<%~ it.className %>Event, T<%~ it.className %>EventMeta><% } %>;
+}

@@ -8,6 +8,12 @@ export const eventDictionary = {
 <% } %>
 }<% if (it.hasTypes) { %> as const<% } %>;
 
+export const eventNames = {
+<% for (const name of Object.keys(it.eventDictionary.getDictionary())) { %>
+  [<%~ JSON.stringify(name) %>]: <%~ JSON.stringify(name) %>,
+<% } %>
+}<% if (it.hasTypes) { %> as const<% } %>;
+
 export const functionDictionary = new FunctionDictionary();
 
 export const actionsMap = <%~ JSON.stringify(it.dictionaries.actionsMap, null, 2) %><% if (it.hasTypes) { %> as const<% } %>;

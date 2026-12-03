@@ -62,7 +62,7 @@ Even a small class fails to compile. It calls a missing no-argument context cons
 | Java | Learning project outside the 1.0 release criteria. The proposed scope is a standalone FSM up to the PureJS feature set. |
 | Diagram type contracts | Planned declarations for the shapes of Context, Action Payloads, and Event Meta. Both the syntax and where checks run remain open. |
 
-Generated TypeScript already distinguishes registered event keys and describes emitted metadata fields with `unknown` values. The planned contracts supply the field value types for each key. A related proposal lets a handwritten Effect Matrix use event names to infer handler metadata and resolves those names to runtime IDs at registration. [Language roadmap #15](https://github.com/tfcp68/yantrix/issues/15) · [Contract-derived Event Meta #107](https://github.com/tfcp68/yantrix/issues/107) · [Name-keyed Effect Matrices #108](https://github.com/tfcp68/yantrix/issues/108)
+Generated TypeScript already distinguishes registered event keys and describes emitted metadata fields with `unknown` values. The planned contracts supply the field value types for each key. A handwritten Effect Matrix can already use event names as keys: the name types the handler metadata, and the generated `resolve<ClassName>EffectMatrix()` resolves the names to runtime IDs. [Language roadmap #15](https://github.com/tfcp68/yantrix/issues/15) · [Contract-derived Event Meta #107](https://github.com/tfcp68/yantrix/issues/107) · [Name-keyed Effect Matrices #108](https://github.com/tfcp68/yantrix/issues/108)
 
 ## Type mapping
 
