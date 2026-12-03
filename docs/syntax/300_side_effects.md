@@ -64,6 +64,36 @@ loop.stop();
 TypeScript codegen exports the declared `Event` IDs, their `Event Meta` keys, and the `Model Transformer` registry type.
 The factory accepts the application's `Data Model` type and defaults to `Record<string, unknown>`.
 
+### Name-keyed `Effect Matrices`
+
+A handwritten `Effect Matrix` can use `Event` names as keys. It may cover any subset of the module's `Events`, including
+those produced with `emit/`, and list several `Effects` per `Event`. Either the bare name or the generated `eventNames`
+constant selects the `Event`. In TypeScript the name also types `event.meta` in an inline `Effect`, and a misspelled
+name or an `Effect` bound to another `Event` is rejected.
+
+`resolve<ClassName>EffectMatrix()` resolves the names to the registered `Event` IDs once and returns an
+`Effect Matrix` for the `Effect Scheduler`. It keeps the `Effect` references and their order.
+
+```ts
+import { EffectScheduler, ModelStore } from '@yantrix/core';
+import { eventNames, resolveSaveFlowEffectMatrix, type TSaveFlowEffectsByName } from './SaveFlow.js';
+
+type TSaveModel = { lastSavedId: number | null; saves: number };
+
+const effects = {
+	[eventNames.itemSaved]: [
+		(event, model) => typeof event.meta?.itemId === 'number' ? { ...model, lastSavedId: event.meta.itemId } : model,
+		(_event, model) => ({ ...model, saves: model.saves + 1 }),
+	],
+} satisfies TSaveFlowEffectsByName<TSaveModel>;
+
+const store = new ModelStore<TSaveModel>({ lastSavedId: null, saves: 0 });
+const scheduler = new EffectScheduler({ store, matrices: [resolveSaveFlowEffectMatrix(effects)] });
+```
+
+The generated `create<ClassName>EffectMatrix()` and `create<ClassName>Slice()` factories still require one
+`Model Transformer` for every declared `effect/`.
+
 In the TypeScript runtime an `Effect` has the `(event, readonlyModel) => nextModel` contract. A
 [`Model Transformer`](160_transformers.html#model-transformers) has that shape. `whenModel` combines one with a
 [`Model Predicate`](150_predicates.html#model-predicates) when a conditional `Effect` is required. The `Effect Scheduler`

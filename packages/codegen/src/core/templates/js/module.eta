@@ -5,6 +5,7 @@
 <%~ include('shared/events/module', it) %>
 <%~ include('context/module', it) %>
 <%~ include('class/module', it) %>
+<%~ include('shared/effects/byName', it) %>
 <% if (it.effects.declarations.length > 0) { %>
 <%~ include('shared/effects/module', it) %>
 <% } %>
