@@ -60,7 +60,7 @@ Even a small class fails to compile. It calls a missing no-argument context cons
 | --- | --- |
 | Go | Planned production target. The goal is full support against the TypeScript reference. Go becomes a supported target as its features pass compatibility tests. There is currently no Go generator or CLI option. |
 | Java | Learning project outside the 1.0 release criteria. The proposed scope is a standalone FSM up to the PureJS feature set. |
-| Diagram type contracts | Planned declarations for the shapes of Context, Action Payloads, and Event Meta. Both the syntax and where checks run remain open. |
+| [Diagram type contracts](../concepts/600_type_contracts.html) | Proposed bindings for `Context`, `Payload` and `Event Meta`. The guide describes input formats, conversions and diagnostics for future implementations. |
 
 Generated TypeScript already distinguishes registered event keys and describes emitted metadata fields with `unknown` values. The planned contracts supply the field value types for each key. A related proposal lets a handwritten Effect Matrix use event names to infer handler metadata and resolves those names to runtime IDs at registration. [Language roadmap #15](https://github.com/tfcp68/yantrix/issues/15) · [Contract-derived Event Meta #107](https://github.com/tfcp68/yantrix/issues/107) · [Name-keyed Effect Matrices #108](https://github.com/tfcp68/yantrix/issues/108)
 

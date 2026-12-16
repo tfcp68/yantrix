@@ -73,6 +73,9 @@ command line, use `--eventBusOrder fifo` or `--eventBusOrder lifo`.
 See [Language Support](../integrations/100_language_support.html) for the full feature
 matrix across all dialects.
 
+The [type contracts proposal](./600_type_contracts.html) shows how to bind named types
+in a diagram, reuse existing schemas and identify conversions that can lose information.
+
 ## Implementation internals
 
 If you are contributing to codegen or adding a dialect, see:
