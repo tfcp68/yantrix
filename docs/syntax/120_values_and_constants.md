@@ -6,10 +6,9 @@ title: Values and Constants
 
 ## Type system
 
-As of now, data contracts in diagrams do not have typings.
-
-When exporting Typescript code, they are declared as `any`. However, FSM itself (it's `States` and `Actions`) is typed
-along with [Automata](../API/automata) instance.
+The current TypeScript generator types the `States` and `Actions` of an [`Automata`](../API/automata) instance.
+Diagrams cannot yet declare field types for `Context`, `Payload` or `Event Meta`.
+See the [type contracts proposal](../concepts/600_type_contracts.html) for the planned syntax and type mappings.
 
 For other languages, Yantrix aims to provide compatibility with elementary types, existing in most of them:
 
